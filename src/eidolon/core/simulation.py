@@ -66,7 +66,7 @@ class Simulation:
     def update_needs(self, agent: Agent):
         
         # update agent status
-        agent.hunger += 1
+        agent.hunger += 0.25
         agent.energy -= 0.5
         agent.age += 1
         
@@ -88,7 +88,7 @@ class Simulation:
             
         tile.food -= food_eaten
         agent.hunger = max(0.0, agent.hunger - food_eaten)
-        agent.energy += food_eaten
+        agent.energy = min(100.0, agent.energy + food_eaten)
     
     def move(self, agent: Agent, dx: int, dy: int):
         
@@ -101,9 +101,15 @@ class Simulation:
         
         # validating new position and only moving if
         # new position is inside the world boundary
-        if self.world.is_inside(new_position):
-            agent.recent_positions.append(agent.position)
-            agent.position = new_position
+        # and if there is no other agent there
+        if not self.world.is_inside(new_position):
+            return
+        
+        if self.is_occupied(new_position, agent):
+            return
+        
+        agent.recent_positions.append(agent.position)
+        agent.position = new_position
     
     def move_towards(self, agent: Agent, target: Position):
         dx = self.direction_to(agent.position.x, target.x)
@@ -140,6 +146,7 @@ class Simulation:
         return valid_moves
     
     def wander(self, agent: Agent):
+        
         valid_moves = self.get_valid_moves(agent)
         
         if not valid_moves:
@@ -149,3 +156,18 @@ class Simulation:
         dx, dy = self.random.choice(valid_moves)
         
         self.move(agent, dx, dy)
+    
+    def is_occupied(self, position: Position, current_agent: Agent) -> bool:
+        
+        for agent in self.agents:
+            
+            if agent is current_agent:
+                continue
+            
+            if not agent.alive:
+                continue
+            
+            if agent.position == position:
+                return True
+            
+        return False

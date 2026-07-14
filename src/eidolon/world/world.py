@@ -1,5 +1,7 @@
 from eidolon.world.tile import Tile
 from eidolon.world.position import Position
+import random
+
 
 class World:
     def __init__(self, width: int, height: int):

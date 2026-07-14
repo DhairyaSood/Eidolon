@@ -1,80 +1,102 @@
 from eidolon.world.world import World
-from eidolon.world.position import Position
-from eidolon.agents.agent import Agent
-from eidolon.core.simulation import Simulation
+
 from eidolon.core.clock import SimulationClock
-from eidolon.ai.decision import choose_food_target
-from eidolon.ai.perception import find_visible_food
+from eidolon.core.simulation import Simulation
 
-world = World(width=10, height=10)
+from eidolon.generation.food_generator import FoodGenerator
+from eidolon.generation.agent_generator import AgentGenerator
 
-world.spawn_food(
-    amount=10,
-    position=Position(5, 5)
-)
 
-world.spawn_food(
-    amount=4,
-    position=Position(7, 6)
-)
+def main():
 
-world.spawn_food(
-    amount=15,
-    position=Position(1, 1)
-)
+    # ----------------------------------
+    # Create world
+    # ----------------------------------
 
-world.spawn_food(
-    amount=8,
-    position=Position(8, 8)
-)
+    world = World(
+        width=30,
+        height=20,
+    )
 
-agent = Agent(
-    id = 1,
-    position = Position(6,6),
-    vision_radius = 2
-)
+    # ----------------------------------
+    # Create simulation
+    # ----------------------------------
 
-visible_food = find_visible_food(
-    world=world,
-    agent=agent,
-)
+    simulation = Simulation(
+        world=world,
+        agents=[],
+        clock=SimulationClock(),
+        seed=42,
+    )
 
-print(f"Agent Position : {agent.position}")
-print(f"Vision Radius  : {agent.vision_radius}")
-print()
+    # ----------------------------------
+    # Populate world
+    # ----------------------------------
 
-if not visible_food:
-    print("No food visible.")
-else:
-    print("Visible Food:")
-    print("-" * 40)
+    food_generator = FoodGenerator(
+        simulation.random,
+    )
 
-    for food in visible_food:
-        print(
-            f"Position: {food.position} | "
-            f"Amount: {food.amount}"
+    food_generator.populate(
+        world=world,
+        food_spawn_probability=0.10,
+        max_food_per_tile=10,
+    )
+
+    agent_generator = AgentGenerator(
+        simulation.random,
+    )
+
+    simulation.agents.extend(
+        agent_generator.populate(
+            world=world,
+            agent_spawn_probability=0.03,
         )
+    )
 
-visible_food = find_visible_food(
-    world,
-    agent,
-)
+    # ----------------------------------
+    # Debug information
+    # ----------------------------------
 
-target = choose_food_target(
-    visible_food,
-    agent,
-)
+    print(f"Agents spawned : {len(simulation.agents)}")
 
-simulation = Simulation(
-    world=world,
-    agents=[agent],
-    clock=SimulationClock,
-)
+    food_tiles = 0
+    total_food = 0.0
 
-print(target)
+    for row in world.tiles:
+        for tile in row:
+            if tile.food > 0:
+                food_tiles += 1
+                total_food += tile.food
 
-target = Position(9, 4)
+    print(f"Food tiles    : {food_tiles}")
+    print(f"Total food    : {total_food:.2f}")
+    print()
 
-for _ in range(5):
-    simulation.move_towards(agent, target)
-    print(agent.position)
+    # ----------------------------------
+    # Run simulation
+    # ----------------------------------
+
+    print("Spawned agents:")
+
+    for agent in simulation.agents:
+        print(agent.id, agent.position)
+    for _ in range(10):
+
+        simulation.step()
+
+        print(f"Tick {simulation.clock.tick}")
+
+        for agent in simulation.agents:
+            print(
+                f"Agent {agent.id:2} | "
+                f"Position {agent.position} | "
+                f"Energy {agent.energy:6.1f} | "
+                f"Hunger {agent.hunger:5.1f}"
+            )
+
+        print("-" * 70)
+
+
+if __name__ == "__main__":
+    main()
