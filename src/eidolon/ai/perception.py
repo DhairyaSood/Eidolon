@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 from eidolon.world.world import World
 from eidolon.agents.agent import Agent
+from eidolon.world.geometry import chebyshev_distance
 from eidolon.world.position import Position
 
 @dataclass(frozen=True)
 class VisibleFood:
     position: Position
     amount: float
+    distance: int
     
 
 def find_visible_food(
@@ -40,7 +42,8 @@ def find_visible_food(
                 visible_food.append(
                     VisibleFood(
                         position = position,
-                        amount = tile.food
+                        amount = tile.food,
+                        distance = chebyshev_distance(agent.position, position)
                     )
                 )
     

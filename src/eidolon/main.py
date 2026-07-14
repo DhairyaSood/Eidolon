@@ -1,6 +1,9 @@
 from eidolon.world.world import World
 from eidolon.world.position import Position
 from eidolon.agents.agent import Agent
+from eidolon.core.simulation import Simulation
+from eidolon.core.clock import SimulationClock
+from eidolon.ai.decision import choose_food_target
 from eidolon.ai.perception import find_visible_food
 
 world = World(width=10, height=10)
@@ -51,3 +54,27 @@ else:
             f"Position: {food.position} | "
             f"Amount: {food.amount}"
         )
+
+visible_food = find_visible_food(
+    world,
+    agent,
+)
+
+target = choose_food_target(
+    visible_food,
+    agent,
+)
+
+simulation = Simulation(
+    world=world,
+    agents=[agent],
+    clock=SimulationClock,
+)
+
+print(target)
+
+target = Position(9, 4)
+
+for _ in range(5):
+    simulation.move_towards(agent, target)
+    print(agent.position)
