@@ -73,5 +73,4 @@ class Simulation:
         # validating new position and only moving if
         # new position is inside the world boundary
         if self.world.is_inside(new_position):
-            agent.position = new_position
-        
+            agent.position = new_position        

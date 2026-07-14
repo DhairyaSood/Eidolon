@@ -35,3 +35,7 @@ class World:
             )
             
         return self.tiles[position.y][position.x]
+    
+    def spawn_food(self, amount: float, position: Position):
+        tile = self.get_tile(position)
+        tile.food += amount
