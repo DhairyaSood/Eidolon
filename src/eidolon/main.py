@@ -1,3 +1,5 @@
+import pygame
+
 from eidolon.world.world import World
 
 from eidolon.core.clock import SimulationClock
@@ -5,6 +7,8 @@ from eidolon.core.simulation import Simulation
 
 from eidolon.generation.food_generator import FoodGenerator
 from eidolon.generation.agent_generator import AgentGenerator
+
+from eidolon.rendering.pygame_renderer import PygameRenderer
 
 
 def main():
@@ -33,69 +37,46 @@ def main():
     # Populate world
     # ----------------------------------
 
-    food_generator = FoodGenerator(
+    FoodGenerator(
         simulation.random,
-    )
-
-    food_generator.populate(
+    ).populate(
         world=world,
         food_spawn_probability=0.10,
         max_food_per_tile=10,
     )
 
-    agent_generator = AgentGenerator(
-        simulation.random,
-    )
-
     simulation.agents.extend(
-        agent_generator.populate(
+        AgentGenerator(
+            simulation.random,
+        ).populate(
             world=world,
             agent_spawn_probability=0.03,
         )
     )
 
     # ----------------------------------
-    # Debug information
+    # Create renderer
     # ----------------------------------
 
-    print(f"Agents spawned : {len(simulation.agents)}")
-
-    food_tiles = 0
-    total_food = 0.0
-
-    for row in world.tiles:
-        for tile in row:
-            if tile.food > 0:
-                food_tiles += 1
-                total_food += tile.food
-
-    print(f"Food tiles    : {food_tiles}")
-    print(f"Total food    : {total_food:.2f}")
-    print()
+    renderer = PygameRenderer(world)
 
     # ----------------------------------
-    # Run simulation
+    # Main loop
     # ----------------------------------
 
-    print("Spawned agents:")
+    running = True
 
-    for agent in simulation.agents:
-        print(agent.id, agent.position)
-    for _ in range(10):
+    while running:
 
-        simulation.step()
+        # Handle window events
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
 
-        print(f"Tick {simulation.clock.tick}")
+        # Draw one frame
+        renderer.render(simulation)
 
-        for agent in simulation.agents:
-            print(
-                f"Agent {agent.id:2} | "
-                f"Position {agent.position} | "
-                f"Energy {agent.energy:6.1f} | "
-                f"Hunger {agent.hunger:5.1f}"
-            )
-
-        print("-" * 70)
+    pygame.quit()
 
 
 if __name__ == "__main__":
