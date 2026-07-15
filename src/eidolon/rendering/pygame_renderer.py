@@ -1,6 +1,8 @@
 import pygame
 from eidolon.rendering.renderer import Renderer
 from eidolon.world.world import World
+from eidolon.world.position import Position
+from eidolon.core.simulation import Simulation
 
 
 # constants
@@ -40,7 +42,7 @@ class PygameRenderer(Renderer):
         self.food_image = pygame.transform.smoothscale(self.food_image, (24, 24))
         
         
-    def render(self, simulation):
+    def render(self, simulation: Simulation):
         
         # fill the background
         self.screen.fill(BACKGROUND_COLOR)
@@ -48,12 +50,18 @@ class PygameRenderer(Renderer):
         # draw the world
         self.draw_world()
         
+        # draw the food
+        self.draw_food()
+        
+        # draw the agents
+        self.draw_agents(simulation)
+        
         # update the display
         pygame.display.flip()
         
     
     def draw_world(self) -> None:
-        for y in range(self.window_height):
+        for y in range(self.world.height):
             for x in range(self.world.width):
                 
                 pygame.draw.rect(
@@ -66,3 +74,38 @@ class PygameRenderer(Renderer):
                         self.tile_size
                     )
                 )
+                
+    def draw_food(self) -> None:
+        for y in range(self.world.height):
+            for x in range(self.world.width):
+                
+                # getting each tile
+                tile = self.world.get_tile(Position(x,y))
+                
+                # guard clause if no food
+                if tile.food <=0 :
+                    continue
+                
+                # giving padding to the food png
+                pixel_x = x * self.tile_size + 4
+                pixel_y = y * self.tile_size + 4
+                
+                # drawing the food
+                self.screen.blit(
+                    self.food_image,
+                    (pixel_x, pixel_y)
+                )
+                
+    def draw_agents(self, simulation: Simulation) -> None:
+        
+        # looping through each agent
+        for agent in simulation.agents:
+            if not agent.alive:
+                continue
+            
+            # adding padding for agent
+            pixel_x = agent.position.x * self.tile_size + 2
+            pixel_y = agent.position.y * self.tile_size + 2
+            
+            # drawing the agent
+            self.screen.blit(self.agent_image, (pixel_x, pixel_y))

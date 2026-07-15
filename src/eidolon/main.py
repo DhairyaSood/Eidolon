@@ -53,6 +53,9 @@ def main():
             agent_spawn_probability=0.03,
         )
     )
+    
+    # creating a clock
+    clock = pygame.time.Clock()
 
     # ----------------------------------
     # Create renderer
@@ -72,9 +75,13 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-
+                
+        simulation.step()
+        
         # Draw one frame
         renderer.render(simulation)
+        
+        clock.tick(10)
 
     pygame.quit()
 
