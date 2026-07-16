@@ -30,7 +30,7 @@ def main():
         world=world,
         agents=[],
         clock=SimulationClock(),
-        seed=42,
+        seed=102,
     )
 
     # ----------------------------------
@@ -41,7 +41,7 @@ def main():
         simulation.random,
     ).populate(
         world=world,
-        food_spawn_probability=0.10,
+        food_spawn_probability=0.08,
         max_food_per_tile=10,
     )
 
@@ -50,7 +50,7 @@ def main():
             simulation.random,
         ).populate(
             world=world,
-            agent_spawn_probability=0.03,
+            agent_spawn_probability=0.02,
         )
     )
     
@@ -81,7 +81,7 @@ def main():
         # Draw one frame
         renderer.render(simulation)
         
-        clock.tick(10)
+        clock.tick(5)
 
     pygame.quit()
 
