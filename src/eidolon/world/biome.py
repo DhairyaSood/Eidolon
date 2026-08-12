@@ -1,8 +1,9 @@
-from enum import Enum, auto
+from enum import Enum
+
 
 class Biome(Enum):
-    GRASSLAND = auto()
-    FOREST = auto()
-    WATER = auto()
-    DESERT = auto()
-    TUNDRA = auto()
+    GRASS = 1
+    FOREST = 2
+    WATER = 3
+    DESERT = 4
+    TUNDRA = 5
