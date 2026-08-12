@@ -1,7 +1,12 @@
 from dataclasses import dataclass
-from eidolon.world.terrain import Terrain
+from eidolon.world.biome import Biome
 
-@dataclass
+
+@dataclass(slots=True)
 class Tile:
-    food: float = 0.0
+    biome: Biome
+    elevation: float
+    temperature: float
+    moisture: float
     
+    food: float = 0.0

@@ -5,7 +5,7 @@ import random
 
 class World:
     def __init__(self, width: int, height: int):
-        if (width < 0) or (height < 0):
+        if (width <= 0) or (height <= 0):
             raise ValueError("world height and width must be positive integers.")
         self.width = width
         self.height = height

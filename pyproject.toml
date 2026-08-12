@@ -7,7 +7,9 @@ name = "eidolon"
 version = "0.1.0"
 description = "A living world of autonomous agents where civilizations emerge from simple rules."
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "noise==1.2.2",
+]
 
 [tool.setuptools]
 package-dir = {""="src"}
