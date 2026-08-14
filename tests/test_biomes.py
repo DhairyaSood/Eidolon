@@ -4,10 +4,10 @@ from eidolon.generation.world_generator import WorldGenerator
 from eidolon.world.biome import Biome
 
 
-WIDTH = 200
-HEIGHT = 200
+WIDTH = 700
+HEIGHT = 700
 
-SEED = 999
+SEED = 314
 
 WINDOW_WIDTH = WIDTH
 WINDOW_HEIGHT = HEIGHT
