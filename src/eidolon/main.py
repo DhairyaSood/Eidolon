@@ -18,11 +18,16 @@ from eidolon.rendering.pygame_renderer import PygameRenderer
 WORLD_WIDTH = 30
 WORLD_HEIGHT = 20
 
-SEED = 102
+SEED = 1078
 
-AGENT_SPAWN_PROBABILITY = 0.02
+AGENT_SPAWN_PROBABILITY = 0.05
 
-FPS = 5
+# Rendering remains smooth at 60 FPS.
+RENDER_FPS = 60
+
+# 1× should feel deliberately slow and observable.
+# Higher multipliers scale simulation time, not rendering speed.
+BASE_SIMULATION_TICKS_PER_SECOND = 5.0
 
 
 def main() -> None:
@@ -43,11 +48,6 @@ def main() -> None:
     # --------------------------------------------------
     # Create independent random streams
     # --------------------------------------------------
-    #
-    # Keeping generation RNGs separate from the
-    # simulation RNG means that changing generation
-    # logic does not unexpectedly change agent behavior.
-    #
 
     food_rng = random.Random(
         SEED + 1
@@ -65,11 +65,9 @@ def main() -> None:
     # Populate food-producing flora
     # --------------------------------------------------
 
-    food_generator = FoodGenerator(
+    FoodGenerator(
         rng=food_rng
-    )
-
-    food_generator.populate(
+    ).populate(
         world=world
     )
 
@@ -77,11 +75,9 @@ def main() -> None:
     # Populate environmental decorations
     # --------------------------------------------------
 
-    decoration_generator = DecorationGenerator(
+    DecorationGenerator(
         rng=decoration_rng
-    )
-
-    decoration_generator.populate(
+    ).populate(
         world=world
     )
 
@@ -112,7 +108,8 @@ def main() -> None:
     # --------------------------------------------------
 
     renderer = PygameRenderer(
-        world
+        world=world,
+        seed=SEED,
     )
 
     # --------------------------------------------------
@@ -121,32 +118,79 @@ def main() -> None:
 
     pygame_clock = pygame.time.Clock()
 
-    # --------------------------------------------------
-    # Main loop
-    # --------------------------------------------------
+    # Fractional simulation-step accumulator.
+    simulation_accumulator = 0.0
 
     running = True
 
     while running:
 
-        # Handle window events.
+        # --------------------------------------------------
+        # Handle events
+        # --------------------------------------------------
+
         for event in pygame.event.get():
 
             if event.type == pygame.QUIT:
                 running = False
 
-        # Advance the simulation.
-        simulation.step()
+            else:
+                renderer.handle_event(
+                    event
+                )
 
-        # Render the current simulation state.
+        # --------------------------------------------------
+        # Advance simulation
+        # --------------------------------------------------
+
+        if renderer.should_step():
+
+            # Convert the selected UI speed into
+            # simulation ticks per second.
+            ticks_per_second = (
+                BASE_SIMULATION_TICKS_PER_SECOND
+                * renderer.steps_per_frame()
+            )
+
+            # One render frame corresponds to 1/60 second.
+            simulation_accumulator += (
+                ticks_per_second
+                / RENDER_FPS
+            )
+
+            # Consume all complete simulation ticks.
+            while simulation_accumulator >= 1.0:
+
+                simulation.step()
+
+                simulation_accumulator -= 1.0
+
+        # --------------------------------------------------
+        # Manual single-step
+        # --------------------------------------------------
+
+        for _ in range(
+            renderer.consume_pending_steps()
+        ):
+            simulation.step()
+
+        # --------------------------------------------------
+        # Render
+        # --------------------------------------------------
+
         renderer.render(
             simulation
         )
 
-        # Limit simulation/rendering speed.
-        pygame_clock.tick(FPS)
+        # --------------------------------------------------
+        # Keep rendering smooth
+        # --------------------------------------------------
 
-    pygame.quit()
+        pygame_clock.tick(
+            RENDER_FPS
+        )
+
+    renderer.shutdown()
 
 
 if __name__ == "__main__":
