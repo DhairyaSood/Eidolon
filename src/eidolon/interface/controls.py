@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+import pygame
+
+from eidolon.rendering.theme import Fonts, Theme
+
+
+class Controls:
+    """Bottom simulation controls."""
+
+    SPEEDS = (1, 10, 100)
+
+    def __init__(
+        self,
+        theme: Theme,
+        fonts: Fonts,
+    ) -> None:
+        self.theme = theme
+        self.fonts = fonts
+
+        self.rects: dict[str, pygame.Rect] = {}
+
+    def render(
+        self,
+        surface: pygame.Surface,
+        rect: pygame.Rect,
+        paused: bool,
+        speed: int,
+        view_mode: str,
+        zoom: float,
+    ) -> None:
+        pygame.draw.rect(
+            surface,
+            self.theme.panel_secondary,
+            rect,
+        )
+
+        pygame.draw.line(
+            surface,
+            self.theme.border,
+            rect.topleft,
+            rect.topright,
+            1,
+        )
+
+        self.rects.clear()
+
+        x = rect.x + 18
+        button_y = rect.centery - 15
+
+        self._button(
+            surface,
+            "PLAY" if paused else "PAUSE",
+            x,
+            button_y,
+            96,
+            key="toggle",
+            active=not paused,
+        )
+
+        x += 106
+
+        for speed_value in self.SPEEDS:
+            self._button(
+                surface,
+                f"{speed_value}×",
+                x,
+                button_y,
+                62,
+                key=f"speed:{speed_value}",
+                active=speed == speed_value,
+            )
+
+            x += 70
+
+        x += 8
+
+        self._button(
+            surface,
+            "STEP",
+            x,
+            button_y,
+            74,
+            key="step",
+        )
+
+        x += 84
+
+        self._button(
+            surface,
+            "FIT",
+            x,
+            button_y,
+            62,
+            key="fit",
+        )
+
+        x += 72
+
+        self._button(
+            surface,
+            "CENTER",
+            x,
+            button_y,
+            84,
+            key="center",
+        )
+
+        right = rect.right - 20
+
+        self._text(
+            surface,
+            f"VIEW  {view_mode}",
+            right,
+            rect.y + 10,
+            size=11,
+            color=self.theme.text_secondary,
+            right_aligned=True,
+        )
+
+        self._text(
+            surface,
+            f"ZOOM  {zoom:0.2f}×",
+            right,
+            rect.y + 32,
+            size=11,
+            color=self.theme.text_muted,
+            right_aligned=True,
+        )
+
+    def handle_mouse(
+        self,
+        pos: tuple[int, int],
+    ) -> str | None:
+        for key, button_rect in self.rects.items():
+            if button_rect.collidepoint(pos):
+                return key
+
+        return None
+
+    def _button(
+        self,
+        surface: pygame.Surface,
+        text: str,
+        x: int,
+        y: int,
+        width: int,
+        *,
+        key: str,
+        active: bool = False,
+    ) -> None:
+        button_rect = pygame.Rect(
+            x,
+            y,
+            width,
+            32,
+        )
+
+        self.rects[key] = button_rect
+
+        fill = (
+            (24, 40, 33)
+            if active
+            else self.theme.panel_raised
+        )
+
+        border = (
+            self.theme.accent
+            if active
+            else self.theme.border
+        )
+
+        text_color = (
+            self.theme.accent
+            if active
+            else self.theme.text_secondary
+        )
+
+        pygame.draw.rect(
+            surface,
+            fill,
+            button_rect,
+            border_radius=5,
+        )
+
+        pygame.draw.rect(
+            surface,
+            border,
+            button_rect,
+            1,
+            border_radius=5,
+        )
+
+        rendered = self.fonts.ui(
+            11,
+            bold=active,
+        ).render(
+            text,
+            True,
+            text_color,
+        )
+
+        surface.blit(
+            rendered,
+            rendered.get_rect(
+                center=button_rect.center,
+            ),
+        )
+
+    def _text(
+        self,
+        surface: pygame.Surface,
+        text: str,
+        x: int,
+        y: int,
+        *,
+        right_aligned: bool,
+        size: int,
+        color: tuple[int, int, int],
+    ) -> None:
+        rendered = self.fonts.mono(
+            size,
+        ).render(
+            text,
+            True,
+            color,
+        )
+
+        if right_aligned:
+            target = rendered.get_rect(
+                topright=(x, y),
+            )
+        else:
+            target = rendered.get_rect(
+                topleft=(x, y),
+            )
+
+        surface.blit(
+            rendered,
+            target,
+        )
