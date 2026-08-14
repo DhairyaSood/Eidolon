@@ -1,87 +1,150 @@
-import pygame
+import random
 
-from eidolon.world.world import World
+import pygame
 
 from eidolon.core.clock import SimulationClock
 from eidolon.core.simulation import Simulation
 
-from eidolon.generation.food_generator import FoodGenerator
 from eidolon.generation.agent_generator import AgentGenerator
+from eidolon.generation.decoration_generator import (
+    DecorationGenerator,
+)
+from eidolon.generation.food_generator import FoodGenerator
+from eidolon.generation.world_generator import WorldGenerator
 
 from eidolon.rendering.pygame_renderer import PygameRenderer
 
 
-def main():
+WORLD_WIDTH = 30
+WORLD_HEIGHT = 20
 
-    # ----------------------------------
-    # Create world
-    # ----------------------------------
+SEED = 102
 
-    world = World(
-        width=30,
-        height=20,
+AGENT_SPAWN_PROBABILITY = 0.02
+
+FPS = 5
+
+
+def main() -> None:
+
+    # --------------------------------------------------
+    # Generate world
+    # --------------------------------------------------
+
+    world_generator = WorldGenerator(
+        seed=SEED
     )
 
-    # ----------------------------------
+    world = world_generator.generate_world(
+        width=WORLD_WIDTH,
+        height=WORLD_HEIGHT,
+    )
+
+    # --------------------------------------------------
+    # Create independent random streams
+    # --------------------------------------------------
+    #
+    # Keeping generation RNGs separate from the
+    # simulation RNG means that changing generation
+    # logic does not unexpectedly change agent behavior.
+    #
+
+    food_rng = random.Random(
+        SEED + 1
+    )
+
+    decoration_rng = random.Random(
+        SEED + 2
+    )
+
+    agent_rng = random.Random(
+        SEED + 3
+    )
+
+    # --------------------------------------------------
+    # Populate food-producing flora
+    # --------------------------------------------------
+
+    food_generator = FoodGenerator(
+        rng=food_rng
+    )
+
+    food_generator.populate(
+        world=world
+    )
+
+    # --------------------------------------------------
+    # Populate environmental decorations
+    # --------------------------------------------------
+
+    decoration_generator = DecorationGenerator(
+        rng=decoration_rng
+    )
+
+    decoration_generator.populate(
+        world=world
+    )
+
+    # --------------------------------------------------
+    # Generate agents
+    # --------------------------------------------------
+
+    agents = AgentGenerator(
+        rng=agent_rng
+    ).populate(
+        world=world,
+        agent_spawn_probability=AGENT_SPAWN_PROBABILITY,
+    )
+
+    # --------------------------------------------------
     # Create simulation
-    # ----------------------------------
+    # --------------------------------------------------
 
     simulation = Simulation(
         world=world,
-        agents=[],
+        agents=agents,
         clock=SimulationClock(),
-        seed=102,
+        seed=SEED,
     )
 
-    # ----------------------------------
-    # Populate world
-    # ----------------------------------
-
-    FoodGenerator(
-        simulation.random,
-    ).populate(
-        world=world,
-        food_spawn_probability=0.08,
-        max_food_per_tile=10,
-    )
-
-    simulation.agents.extend(
-        AgentGenerator(
-            simulation.random,
-        ).populate(
-            world=world,
-            agent_spawn_probability=0.02,
-        )
-    )
-    
-    # creating a clock
-    clock = pygame.time.Clock()
-
-    # ----------------------------------
+    # --------------------------------------------------
     # Create renderer
-    # ----------------------------------
+    # --------------------------------------------------
 
-    renderer = PygameRenderer(world)
+    renderer = PygameRenderer(
+        world
+    )
 
-    # ----------------------------------
+    # --------------------------------------------------
+    # Pygame timing
+    # --------------------------------------------------
+
+    pygame_clock = pygame.time.Clock()
+
+    # --------------------------------------------------
     # Main loop
-    # ----------------------------------
+    # --------------------------------------------------
 
     running = True
 
     while running:
 
-        # Handle window events
+        # Handle window events.
         for event in pygame.event.get():
+
             if event.type == pygame.QUIT:
                 running = False
-                
+
+        # Advance the simulation.
         simulation.step()
-        
-        # Draw one frame
-        renderer.render(simulation)
-        
-        clock.tick(5)
+
+        # Render the current simulation state.
+        renderer.render(
+            simulation
+        )
+
+        # Limit simulation/rendering speed.
+        pygame_clock.tick(FPS)
 
     pygame.quit()
 
