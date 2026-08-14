@@ -1,10 +1,21 @@
 from random import Random
 
-from eidolon.world.position import Position
+from eidolon.generation.flora_selector import select_flora
+from eidolon.generation.flora_suitability import (
+    get_suitable_flora_rules,
+    get_flora_suitability,
+)
+from eidolon.generation.initial_food import (
+    calculate_initial_food,
+)
+from eidolon.generation.vegetation_density import (
+    calculate_vegetation_density,
+)
 from eidolon.world.world import World
 
 
 class FoodGenerator:
+
     def __init__(
         self,
         rng: Random,
@@ -14,30 +25,54 @@ class FoodGenerator:
     def populate(
         self,
         world: World,
-        food_spawn_probability: float,
-        max_food_per_tile: float,
     ) -> None:
-
-        if not (0 <= food_spawn_probability <= 1):
-            raise ValueError(
-                "food_spawn_probability must be between 0 and 1."
-            )
-
-        if max_food_per_tile < 1:
-            raise ValueError(
-                "max_food_per_tile must be at least 1."
-            )
 
         for y in range(world.height):
             for x in range(world.width):
 
-                if self.rng.random() >= food_spawn_probability:
+                tile = world.tiles[y][x]
+
+                vegetation_density = (
+                    calculate_vegetation_density(tile)
+                )
+
+                if self.rng.random() >= vegetation_density:
                     continue
 
-                position = Position(x, y)
-                tile = world.get_tile(position)
+                suitable_rules = (
+                    get_suitable_flora_rules(tile)
+                )
 
-                tile.food += self.rng.uniform(
-                    1,
-                    max_food_per_tile,
+                suitability_scores = {
+                    rule: get_flora_suitability(
+                        tile,
+                        rule,
+                    )
+                    for rule in suitable_rules
+                }
+
+                selected_rule = select_flora(
+                    suitable_rules,
+                    self.rng,
+                    suitability_scores,
+                )
+
+                if selected_rule is None:
+                    continue
+
+                tile.flora = selected_rule.flora
+
+                tile.food_capacity = (
+                    selected_rule.food_capacity
+                )
+
+                tile.food_growth_rate = (
+                    selected_rule.food_growth_rate
+                )
+
+                tile.food = calculate_initial_food(
+                    food_capacity=selected_rule.food_capacity,
+                    initial_fill_min=selected_rule.initial_fill_min,
+                    initial_fill_max=selected_rule.initial_fill_max,
+                    rng=self.rng,
                 )
