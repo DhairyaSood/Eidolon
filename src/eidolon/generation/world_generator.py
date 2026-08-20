@@ -1,5 +1,6 @@
 import math
 
+from eidolon.config import CONFIG
 from eidolon.generation.biome_classifier import BiomeClassifier
 from eidolon.generation.noise_generator import NoiseGenerator
 from eidolon.generation.noise_map import NoiseMap
@@ -9,12 +10,26 @@ from eidolon.world.world import World
 
 class WorldGenerator:
 
-    def __init__(self, seed: int):
-        self.seed = seed
+    def __init__(
+        self,
+        seed: int | None = None,
+        biome_classifier: BiomeClassifier | None = None,
+    ):
+        self.seed = (
+            CONFIG.run.seed
+            if seed is None
+            else seed
+        )
 
-        self.noise_generator = NoiseGenerator(seed)
+        self.noise_generator = NoiseGenerator(
+            self.seed
+        )
 
-        self.biome_classifier = BiomeClassifier()
+        self.biome_classifier = (
+            biome_classifier
+            if biome_classifier is not None
+            else BiomeClassifier()
+        )
 
     def generate_elevation(
         self,
@@ -22,20 +37,24 @@ class WorldGenerator:
         height: int,
     ) -> NoiseMap:
 
-        elevation_map = NoiseMap(
+        noise_map = NoiseMap(
             width,
             height,
         )
 
-        self.noise_generator.generate(
-            elevation_map,
-            scale=70.0,
-            octaves=4,
-            persistence=0.5,
-            lacunarity=2.0,
+        settings = (
+            CONFIG.terrain.elevation_noise
         )
 
-        return elevation_map
+        self.noise_generator.generate(
+            noise_map,
+            scale=settings.scale,
+            octaves=settings.octaves,
+            persistence=settings.persistence,
+            lacunarity=settings.lacunarity,
+        )
+
+        return noise_map
 
     def generate_temperature(
         self,
@@ -49,36 +68,36 @@ class WorldGenerator:
             height,
         )
 
-        # Temperature noise provides local variation.
-        temperature_noise = NoiseMap(
+        local_temperature = NoiseMap(
             width,
             height,
         )
 
+        settings = (
+            CONFIG.terrain.temperature_noise
+        )
+
         self.noise_generator.generate(
-            temperature_noise,
-            scale=150.0,
-            octaves=3,
-            persistence=0.5,
-            lacunarity=2.0,
+            local_temperature,
+            scale=settings.scale,
+            octaves=settings.octaves,
+            persistence=settings.persistence,
+            lacunarity=settings.lacunarity,
         )
 
         for y in range(height):
             for x in range(width):
 
-                # Convert the vertical position into
-                # a normalized value from 0 to 1.
-                normalized_y = y / (height - 1)
+                normalized_y = (
+                    y / (height - 1)
+                    if height > 1
+                    else 0.5
+                )
 
-                # Convert normalized position into
-                # latitude from -90 to +90 degrees,
-                # represented in radians.
                 latitude = (
                     normalized_y - 0.5
                 ) * math.pi
 
-                # Temperature is highest near the
-                # equator and lowest near the poles.
                 latitude_temperature = math.cos(
                     latitude
                 )
@@ -88,27 +107,32 @@ class WorldGenerator:
                     y,
                 )
 
-                # Higher elevations are colder.
                 elevation_cooling = (
-                    elevation * 0.20
+                    elevation
+                    * CONFIG.terrain
+                    .elevation_cooling_factor
                 )
 
-                # Add small local temperature variation.
-                noise_variation = (
-                    temperature_noise.get(x, y) - 0.5
-                ) * 0.20
+                local_variation = (
+                    local_temperature.get(
+                        x,
+                        y,
+                    )
+                    - 0.5
+                ) * CONFIG.terrain.temperature_variation_amplitude
 
                 temperature = (
                     latitude_temperature
                     - elevation_cooling
-                    + noise_variation
+                    + local_variation
                 )
 
-                # Keep temperature in the normalized
-                # 0 to 1 range.
                 temperature = max(
                     0.0,
-                    min(1.0, temperature),
+                    min(
+                        1.0,
+                        temperature,
+                    ),
                 )
 
                 temperature_map.set(
@@ -130,36 +154,58 @@ class WorldGenerator:
             height,
         )
 
+        settings = (
+            CONFIG.terrain.moisture_noise
+        )
+
         self.noise_generator.generate(
             moisture_map,
-            scale=120.0,
-            octaves=3,
-            persistence=0.5,
-            lacunarity=2.0,
+            scale=settings.scale,
+            octaves=settings.octaves,
+            persistence=settings.persistence,
+            lacunarity=settings.lacunarity,
         )
 
         return moisture_map
 
     def generate_world(
         self,
-        width: int,
-        height: int,
+        width: int | None = None,
+        height: int | None = None,
     ) -> World:
 
-        elevation_map = self.generate_elevation(
-            width,
-            height,
+        width = (
+            CONFIG.world.width
+            if width is None
+            else width
         )
 
-        temperature_map = self.generate_temperature(
-            width,
-            height,
-            elevation_map,
+        height = (
+            CONFIG.world.height
+            if height is None
+            else height
         )
 
-        moisture_map = self.generate_moisture(
-            width,
-            height,
+        elevation_map = (
+            self.generate_elevation(
+                width,
+                height,
+            )
+        )
+
+        temperature_map = (
+            self.generate_temperature(
+                width,
+                height,
+                elevation_map,
+            )
+        )
+
+        moisture_map = (
+            self.generate_moisture(
+                width,
+                height,
+            )
         )
 
         world = World(
@@ -170,25 +216,33 @@ class WorldGenerator:
         for y in range(height):
             for x in range(width):
 
-                elevation = elevation_map.get(
-                    x,
-                    y,
+                elevation = (
+                    elevation_map.get(
+                        x,
+                        y,
+                    )
                 )
 
-                temperature = temperature_map.get(
-                    x,
-                    y,
+                temperature = (
+                    temperature_map.get(
+                        x,
+                        y,
+                    )
                 )
 
-                moisture = moisture_map.get(
-                    x,
-                    y,
+                moisture = (
+                    moisture_map.get(
+                        x,
+                        y,
+                    )
                 )
 
-                biome = self.biome_classifier.classify(
-                    elevation,
-                    temperature,
-                    moisture,
+                biome = (
+                    self.biome_classifier.classify(
+                        elevation,
+                        temperature,
+                        moisture,
+                    )
                 )
 
                 world.tiles[y][x] = Tile(

@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import pygame
 
+from eidolon.config import CONFIG
 from eidolon.rendering.theme import Fonts, Theme
 
 
 class Controls:
-    """Bottom simulation controls."""
-
-    SPEEDS = (1, 10, 100)
+    """
+    Bottom simulation controls.
+    """
 
     def __init__(
         self,
@@ -29,6 +30,7 @@ class Controls:
         view_mode: str,
         zoom: float,
     ) -> None:
+
         pygame.draw.rect(
             surface,
             self.theme.panel_secondary,
@@ -60,7 +62,9 @@ class Controls:
 
         x += 106
 
-        for speed_value in self.SPEEDS:
+        for speed_value in (
+            CONFIG.run.simulation_speed_presets
+        ):
             self._button(
                 surface,
                 f"{speed_value}×",
@@ -149,6 +153,7 @@ class Controls:
         key: str,
         active: bool = False,
     ) -> None:
+
         button_rect = pygame.Rect(
             x,
             y,
@@ -218,6 +223,7 @@ class Controls:
         size: int,
         color: tuple[int, int, int],
     ) -> None:
+
         rendered = self.fonts.mono(
             size,
         ).render(
@@ -226,14 +232,15 @@ class Controls:
             color,
         )
 
-        if right_aligned:
-            target = rendered.get_rect(
-                topright=(x, y),
+        target = (
+            rendered.get_rect(
+                topright=(x, y)
             )
-        else:
-            target = rendered.get_rect(
-                topleft=(x, y),
+            if right_aligned
+            else rendered.get_rect(
+                topleft=(x, y)
             )
+        )
 
         surface.blit(
             rendered,

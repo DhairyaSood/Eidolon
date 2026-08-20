@@ -1,3 +1,6 @@
+import pytest
+
+from eidolon.config import CONFIG
 from eidolon.generation.vegetation_density import (
     calculate_vegetation_density,
 )
@@ -5,66 +8,96 @@ from eidolon.world.biome import Biome
 from eidolon.world.tile import Tile
 
 
-def test_density(
+@pytest.mark.parametrize(
+    (
+        "biome",
+        "temperature",
+        "moisture",
+        "expected_density",
+    ),
+    [
+        (
+            Biome.FOREST,
+            0.55,
+            0.90,
+            0.63,
+        ),
+        (
+            Biome.FOREST,
+            0.20,
+            0.90,
+            0.4095,
+        ),
+        (
+            Biome.GRASS,
+            0.55,
+            0.80,
+            0.36,
+        ),
+        (
+            Biome.DESERT,
+            0.90,
+            0.20,
+            0.0195,
+        ),
+        (
+            Biome.TUNDRA,
+            0.30,
+            0.50,
+            0.0375,
+        ),
+        (
+            Biome.WATER,
+            0.50,
+            1.00,
+            0.0,
+        ),
+    ],
+)
+def test_calculate_vegetation_density(
     biome: Biome,
     temperature: float,
     moisture: float,
+    expected_density: float,
 ) -> None:
-
     tile = Tile(
         biome=biome,
         temperature=temperature,
         moisture=moisture,
     )
 
-    density = calculate_vegetation_density(tile)
+    density = calculate_vegetation_density(
+        tile
+    )
 
-    print(
-        f"{biome.name:8} "
-        f"temperature={temperature:.2f} "
-        f"moisture={moisture:.2f} "
-        f"density={density:.3f}"
+    assert density == pytest.approx(
+        expected_density
     )
 
 
-def main() -> None:
-
-    test_density(
-        Biome.FOREST,
-        0.55,
-        0.90,
+def test_global_density_multiplier_changes_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tile = Tile(
+        biome=Biome.GRASS,
+        temperature=0.55,
+        moisture=0.8,
     )
 
-    test_density(
-        Biome.FOREST,
-        0.20,
-        0.90,
+    baseline = calculate_vegetation_density(
+        tile
     )
 
-    test_density(
-        Biome.GRASS,
-        0.55,
-        0.80,
+    monkeypatch.setattr(
+        CONFIG.vegetation,
+        "global_vegetation_density_multiplier",
+        0.5,
     )
 
-    test_density(
-        Biome.DESERT,
-        0.90,
-        0.20,
+    reduced = calculate_vegetation_density(
+        tile
     )
 
-    test_density(
-        Biome.TUNDRA,
-        0.30,
-        0.50,
+    assert reduced == pytest.approx(
+        baseline * 0.5
     )
-
-    test_density(
-        Biome.WATER,
-        0.50,
-        1.00,
-    )
-
-
-if __name__ == "__main__":
-    main()

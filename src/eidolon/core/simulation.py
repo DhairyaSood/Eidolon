@@ -3,6 +3,7 @@ import random
 from eidolon.agents.agent import Agent
 from eidolon.ai.decision import choose_food_target
 from eidolon.ai.perception import find_visible_food
+from eidolon.config import CONFIG
 from eidolon.core.clock import SimulationClock
 from eidolon.core.food_system import FoodSystem
 from eidolon.world.geometry import MOVEMENT_DIRECTIONS
@@ -23,7 +24,16 @@ class Simulation:
         self.agents = agents
         self.clock = clock
 
-        self.random = random.Random(seed)
+        runtime_seed = (
+            CONFIG.run.seed
+            if seed is None
+            else seed
+        )
+
+        self.random = random.Random(
+            runtime_seed
+        )
+
         self.food_system = FoodSystem()
 
     def step(self) -> None:
@@ -31,20 +41,16 @@ class Simulation:
         Advance the simulation by one simulation tick.
         """
 
-        # Runtime environmental systems update first.
         self.food_system.grow(
             world=self.world,
             delta_time=1.0,
         )
 
-        # Agents perceive, decide, move and interact.
         self.update_all_agents()
 
-        # Advance simulation time.
         self.clock.advance()
 
     def update_all_agents(self) -> None:
-
         for agent in self.agents:
             self.update_agent(agent)
 
@@ -53,48 +59,63 @@ class Simulation:
         agent: Agent,
     ) -> None:
 
-        # Skip dead agents.
         if not agent.alive:
             return
 
-        self.update_needs(agent)
+        self.update_needs(
+            agent
+        )
 
-        # Perception
         visible_food = find_visible_food(
             world=self.world,
             agent=agent,
         )
 
-        # Decision
         target = choose_food_target(
             visible_food=visible_food,
             agent=agent,
         )
 
-        # Action
         if target is not None:
             self.move_towards(
                 agent=agent,
                 target=target.position,
             )
         else:
-            self.wander(agent)
+            self.wander(
+                agent
+            )
 
-        # Interaction
-        self.eat(agent)
+        self.eat(
+            agent
+        )
 
     def update_needs(
         self,
         agent: Agent,
     ) -> None:
+        """
+        Current prototype physiology.
 
-        # Update agent status.
-        agent.hunger += 0.25
-        agent.energy -= 0.5
+        This deliberately remains simple until the biological phenotype
+        system is designed.
+        """
+
+        agent.hunger = min(
+            CONFIG.needs.maximum_hunger,
+            agent.hunger
+            + CONFIG.needs.hunger_increase_per_tick,
+        )
+
+        agent.energy = max(
+            0.0,
+            agent.energy
+            - CONFIG.needs.energy_drain_per_tick,
+        )
+
         agent.age += 1
 
-        # Check for death.
-        if agent.energy <= 0:
+        if agent.energy <= 0.0:
             agent.alive = False
 
     def eat(
@@ -105,18 +126,25 @@ class Simulation:
         food_eaten = self.food_system.consume(
             world=self.world,
             position=agent.position,
-            amount=1.0,
+            amount=CONFIG.needs.fixed_food_request,
         )
 
-        # FoodSystem determines the actual amount consumed.
         agent.hunger = max(
             0.0,
-            agent.hunger - food_eaten,
+            agent.hunger
+            - (
+                food_eaten
+                * CONFIG.needs.hunger_reduction_per_food
+            ),
         )
 
         agent.energy = min(
-            100.0,
-            agent.energy + food_eaten,
+            CONFIG.needs.maximum_energy,
+            agent.energy
+            + (
+                food_eaten
+                * CONFIG.needs.energy_per_food
+            ),
         )
 
     def move(
@@ -126,19 +154,16 @@ class Simulation:
         dy: int,
     ) -> None:
 
-        new_x = agent.position.x + dx
-        new_y = agent.position.y + dy
-
         new_position = Position(
-            new_x,
-            new_y,
+            agent.position.x + dx,
+            agent.position.y + dy,
         )
 
-        # Check world boundaries.
-        if not self.world.is_inside(new_position):
+        if not self.world.is_inside(
+            new_position
+        ):
             return
 
-        # Check whether another agent occupies the position.
         if self.is_occupied(
             new_position,
             agent,
@@ -201,14 +226,15 @@ class Simulation:
                 agent.position.y + dy,
             )
 
-            # Check world boundary.
             if not self.world.is_inside(
                 next_position
             ):
                 continue
 
-            # Avoid recently visited positions.
-            if next_position in agent.recent_positions:
+            if (
+                next_position
+                in agent.recent_positions
+            ):
                 continue
 
             valid_moves.append(

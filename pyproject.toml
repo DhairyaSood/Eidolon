@@ -9,10 +9,16 @@ description = "A living world of autonomous agents where civilizations emerge fr
 requires-python = ">=3.11"
 dependencies = [
     "noise==1.2.2",
+    "pygame",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
 ]
 
 [tool.setuptools]
-package-dir = {""="src"}
+package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

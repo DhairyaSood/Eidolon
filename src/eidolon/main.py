@@ -2,6 +2,7 @@ import random
 
 import pygame
 
+from eidolon.config import CONFIG
 from eidolon.core.clock import SimulationClock
 from eidolon.core.simulation import Simulation
 
@@ -15,50 +16,33 @@ from eidolon.generation.world_generator import WorldGenerator
 from eidolon.rendering.pygame_renderer import PygameRenderer
 
 
-WORLD_WIDTH = 30
-WORLD_HEIGHT = 20
-
-SEED = 1078
-
-AGENT_SPAWN_PROBABILITY = 0.05
-
-# Rendering remains smooth at 60 FPS.
-RENDER_FPS = 60
-
-# 1× should feel deliberately slow and observable.
-# Higher multipliers scale simulation time, not rendering speed.
-BASE_SIMULATION_TICKS_PER_SECOND = 5.0
-
-
 def main() -> None:
+    CONFIG.validate()
 
     # --------------------------------------------------
     # Generate world
     # --------------------------------------------------
 
     world_generator = WorldGenerator(
-        seed=SEED
+        seed=CONFIG.run.seed
     )
 
-    world = world_generator.generate_world(
-        width=WORLD_WIDTH,
-        height=WORLD_HEIGHT,
-    )
+    world = world_generator.generate_world()
 
     # --------------------------------------------------
-    # Create independent random streams
+    # Independent deterministic random streams
     # --------------------------------------------------
 
     food_rng = random.Random(
-        SEED + 1
+        CONFIG.run.seed + 1
     )
 
     decoration_rng = random.Random(
-        SEED + 2
+        CONFIG.run.seed + 2
     )
 
     agent_rng = random.Random(
-        SEED + 3
+        CONFIG.run.seed + 3
     )
 
     # --------------------------------------------------
@@ -88,8 +72,7 @@ def main() -> None:
     agents = AgentGenerator(
         rng=agent_rng
     ).populate(
-        world=world,
-        agent_spawn_probability=AGENT_SPAWN_PROBABILITY,
+        world=world
     )
 
     # --------------------------------------------------
@@ -100,7 +83,7 @@ def main() -> None:
         world=world,
         agents=agents,
         clock=SimulationClock(),
-        seed=SEED,
+        seed=CONFIG.run.seed,
     )
 
     # --------------------------------------------------
@@ -109,16 +92,11 @@ def main() -> None:
 
     renderer = PygameRenderer(
         world=world,
-        seed=SEED,
+        seed=CONFIG.run.seed,
     )
-
-    # --------------------------------------------------
-    # Pygame timing
-    # --------------------------------------------------
 
     pygame_clock = pygame.time.Clock()
 
-    # Fractional simulation-step accumulator.
     simulation_accumulator = 0.0
 
     running = True
@@ -145,20 +123,17 @@ def main() -> None:
 
         if renderer.should_step():
 
-            # Convert the selected UI speed into
-            # simulation ticks per second.
             ticks_per_second = (
-                BASE_SIMULATION_TICKS_PER_SECOND
+                CONFIG.run
+                .base_simulation_ticks_per_second
                 * renderer.steps_per_frame()
             )
 
-            # One render frame corresponds to 1/60 second.
             simulation_accumulator += (
                 ticks_per_second
-                / RENDER_FPS
+                / CONFIG.run.render_fps
             )
 
-            # Consume all complete simulation ticks.
             while simulation_accumulator >= 1.0:
 
                 simulation.step()
@@ -166,7 +141,7 @@ def main() -> None:
                 simulation_accumulator -= 1.0
 
         # --------------------------------------------------
-        # Manual single-step
+        # Manual single step
         # --------------------------------------------------
 
         for _ in range(
@@ -182,12 +157,8 @@ def main() -> None:
             simulation
         )
 
-        # --------------------------------------------------
-        # Keep rendering smooth
-        # --------------------------------------------------
-
         pygame_clock.tick(
-            RENDER_FPS
+            CONFIG.run.render_fps
         )
 
     renderer.shutdown()

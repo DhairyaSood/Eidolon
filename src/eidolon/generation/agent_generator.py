@@ -1,11 +1,13 @@
 from random import Random
 
 from eidolon.agents.agent import Agent
+from eidolon.config import CONFIG
 from eidolon.world.position import Position
 from eidolon.world.world import World
 
 
 class AgentGenerator:
+
     def __init__(
         self,
         rng: Random,
@@ -15,39 +17,80 @@ class AgentGenerator:
     def populate(
         self,
         world: World,
-        agent_spawn_probability: float,
+        agent_spawn_probability: float | None = None,
+        population_limit: int | None = None,
     ) -> list[Agent]:
 
-        if not (0 <= agent_spawn_probability <= 1):
+        spawn_probability = (
+            CONFIG.population
+            .initial_agent_spawn_probability
+            if agent_spawn_probability is None
+            else agent_spawn_probability
+        )
+
+        if not 0.0 <= spawn_probability <= 1.0:
             raise ValueError(
-                "agent_spawn_probability must be between 0 and 1."
+                "agent_spawn_probability "
+                "must be between 0 and 1."
+            )
+
+        if population_limit is None:
+            population_limit = (
+                CONFIG.population
+                .initial_population_limit
+            )
+
+        if (
+            population_limit is not None
+            and population_limit <= 0
+        ):
+            raise ValueError(
+                "population_limit must be "
+                "greater than zero."
             )
 
         agents: list[Agent] = []
 
-        occupied_positions: set[Position] = set()
+        occupied_positions: set[
+            Position
+        ] = set()
 
         next_id = 1
 
         for y in range(world.height):
             for x in range(world.width):
 
-                # Decide whether to spawn on this tile
-                if self.rng.random() >= agent_spawn_probability:
+                if (
+                    population_limit is not None
+                    and len(agents)
+                    >= population_limit
+                ):
+                    return agents
+
+                if (
+                    self.rng.random()
+                    >= spawn_probability
+                ):
                     continue
 
-                position = Position(x, y)
+                position = Position(
+                    x,
+                    y,
+                )
 
-                # Don't spawn on food
-                tile = world.get_tile(position)
+                tile = world.get_tile(
+                    position
+                )
+
                 if tile.food > 0:
                     continue
 
-                # Don't spawn on an already occupied position
                 if position in occupied_positions:
                     continue
 
-                occupied_positions.add(position)
+                occupied_positions.add(
+                    position
+                )
 
                 agents.append(
                     Agent(

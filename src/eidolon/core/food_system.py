@@ -1,3 +1,4 @@
+from eidolon.config import CONFIG
 from eidolon.world.position import Position
 from eidolon.world.world import World
 
@@ -15,8 +16,6 @@ class FoodSystem:
     - Where flora is generated.
     - What an agent wants to eat.
     - How much an agent needs.
-
-    Those responsibilities belong to other systems.
     """
 
     def grow(
@@ -24,16 +23,6 @@ class FoodSystem:
         world: World,
         delta_time: float,
     ) -> None:
-        """
-        Regenerate food for every food-producing tile.
-
-        Args:
-            world: The world whose flora should regenerate.
-            delta_time: Amount of simulation time that has passed.
-
-        Raises:
-            ValueError: If delta_time is negative.
-        """
 
         if delta_time < 0:
             raise ValueError(
@@ -43,24 +32,27 @@ class FoodSystem:
         if delta_time == 0:
             return
 
+        growth_multiplier = (
+            CONFIG.vegetation
+            .global_food_growth_multiplier
+        )
+
         for row in world.tiles:
             for tile in row:
 
-                # No flora means there is nothing producing food.
                 if tile.flora is None:
                     continue
 
-                # A flora with no food capacity cannot regenerate food.
                 if tile.food_capacity <= 0:
                     continue
 
-                # A non-positive growth rate means the flora
-                # currently does not regenerate food.
                 if tile.food_growth_rate <= 0:
                     continue
 
                 food_growth = (
-                    tile.food_growth_rate * delta_time
+                    tile.food_growth_rate
+                    * growth_multiplier
+                    * delta_time
                 )
 
                 tile.food = min(
@@ -74,25 +66,6 @@ class FoodSystem:
         position: Position,
         amount: float,
     ) -> float:
-        """
-        Consume food from a tile.
-
-        The caller requests a certain amount, but the system only
-        removes the amount that actually exists.
-
-        This means food can never become negative.
-
-        Args:
-            world: The world containing the food.
-            position: Position of the food source.
-            amount: Amount of food requested.
-
-        Returns:
-            The actual amount of food consumed.
-
-        Raises:
-            ValueError: If amount is negative.
-        """
 
         if amount < 0:
             raise ValueError(
@@ -102,14 +75,13 @@ class FoodSystem:
         if amount == 0:
             return 0.0
 
-        tile = world.get_tile(position)
+        tile = world.get_tile(
+            position
+        )
 
-        # A tile without flora is not a food source.
         if tile.flora is None:
             return 0.0
 
-        # Protect the invariant that food never becomes negative,
-        # even if a malformed tile somehow contains a negative value.
         available_food = max(
             0.0,
             tile.food,
@@ -122,8 +94,6 @@ class FoodSystem:
 
         tile.food -= consumed
 
-        # Avoid tiny floating-point artifacts such as:
-        # -0.0000000001
         if tile.food < 0:
             tile.food = 0.0
 
