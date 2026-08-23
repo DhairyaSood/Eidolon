@@ -698,3 +698,12 @@ Eidolon is an active work in progress.
 The current implementation represents the environment and basic resource simulation foundation, not the final simulation.
 
 The long-term goal is a world that can run for extended periods and produce complex behavior from the interaction of relatively simple underlying rules.
+
+## Copyright
+
+© 2026 Dhairya Sood. All rights reserved.
+
+This repository is publicly available for viewing and reference.
+No permission is granted to reproduce, modify, distribute, or reuse
+the source code or substantial portions of it without prior written
+permission from the copyright holder.
