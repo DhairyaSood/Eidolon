@@ -1,70 +1,59 @@
+from eidolon.generation.flora_rules import FLORA_RULES
 from eidolon.generation.flora_suitability import (
+    get_flora_suitability,
     get_suitable_flora_rules,
-    get_flora_suitability
 )
 from eidolon.world.biome import Biome
 from eidolon.world.tile import Tile
 
 
-def print_suitable_flora(tile: Tile) -> None:
-    rules = get_suitable_flora_rules(tile)
-
-    print(
-        f"\nBiome={tile.biome.name}"
-        f" Temperature={tile.temperature}"
-        f" Moisture={tile.moisture}"
-    )
-
-    if not rules:
-        print("  No suitable flora.")
-        return
-
-    for rule in rules:
-        
-        suitability = get_flora_suitability(
-            tile,
-            rule,
-        )
-        
-        print(
-            f"  {rule.flora.name}"
-            f" | suitability={suitability:.3f}"
-            f" | weight={rule.weight}"
-            f" | capacity={rule.food_capacity}"
-            f" | growth={rule.food_growth_rate}"
-        )
-
-
-def main() -> None:
-    forest_tile = Tile(
-        biome=Biome.FOREST,
-        temperature=0.70,
-        moisture=0.80,
-    )
-
-    desert_tile = Tile(
-        biome=Biome.DESERT,
-        temperature=0.90,
-        moisture=0.20,
-    )
-
-    tundra_tile = Tile(
-        biome=Biome.TUNDRA,
-        temperature=0.30,
-        moisture=0.50,
-    )
-
-    water_tile = Tile(
+def test_water_has_no_suitable_flora() -> None:
+    tile = Tile(
         biome=Biome.WATER,
         temperature=0.70,
         moisture=0.80,
     )
 
-    print_suitable_flora(forest_tile)
-    print_suitable_flora(desert_tile)
-    print_suitable_flora(tundra_tile)
-    print_suitable_flora(water_tile)
+    assert get_suitable_flora_rules(tile) == []
 
 
-if __name__ == "__main__":
-    main()
+def test_forest_tile_has_suitable_flora() -> None:
+    tile = Tile(
+        biome=Biome.FOREST,
+        temperature=0.70,
+        moisture=0.80,
+    )
+
+    rules = get_suitable_flora_rules(tile)
+
+    assert rules
+    assert all(
+        get_flora_suitability(tile, rule) > 0.0
+        for rule in rules
+    )
+
+
+def test_ineligible_conditions_have_zero_suitability() -> None:
+    rule = FLORA_RULES[Biome.FOREST][0]
+
+    too_cold = Tile(
+        biome=Biome.FOREST,
+        temperature=0.0,
+        moisture=0.80,
+    )
+
+    too_dry = Tile(
+        biome=Biome.FOREST,
+        temperature=0.70,
+        moisture=0.0,
+    )
+
+    assert get_flora_suitability(
+        too_cold,
+        rule,
+    ) == 0.0
+
+    assert get_flora_suitability(
+        too_dry,
+        rule,
+    ) == 0.0

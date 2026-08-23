@@ -66,13 +66,9 @@ def test_calculate_vegetation_density(
         moisture=moisture,
     )
 
-    density = calculate_vegetation_density(
-        tile
-    )
+    density = calculate_vegetation_density(tile)
 
-    assert density == pytest.approx(
-        expected_density
-    )
+    assert density == pytest.approx(expected_density)
 
 
 def test_global_density_multiplier_changes_result(
@@ -84,9 +80,7 @@ def test_global_density_multiplier_changes_result(
         moisture=0.8,
     )
 
-    baseline = calculate_vegetation_density(
-        tile
-    )
+    baseline = calculate_vegetation_density(tile)
 
     monkeypatch.setattr(
         CONFIG.vegetation,
@@ -94,10 +88,6 @@ def test_global_density_multiplier_changes_result(
         0.5,
     )
 
-    reduced = calculate_vegetation_density(
-        tile
-    )
+    reduced = calculate_vegetation_density(tile)
 
-    assert reduced == pytest.approx(
-        baseline * 0.5
-    )
+    assert reduced == pytest.approx(baseline * 0.5)

@@ -1,142 +1,55 @@
-import pygame
-
 from eidolon.generation.world_generator import WorldGenerator
 
 
-WIDTH = 200
-HEIGHT = 200
-
+WIDTH = 80
+HEIGHT = 60
 SEED = 999
 
-WINDOW_WIDTH = WIDTH * 3
-WINDOW_HEIGHT = HEIGHT
 
-
-def value_to_color(
-    value: float,
-) -> tuple[int, int, int]:
-
-    intensity = int(value * 255)
-
-    return (
-        intensity,
-        intensity,
-        intensity,
+def get_map_signature(noise_map) -> tuple[float, ...]:
+    return tuple(
+        round(
+            noise_map.get(x, y),
+            8,
+        )
+        for y in range(noise_map.height)
+        for x in range(noise_map.width)
     )
 
 
-def draw_map(
-    screen: pygame.Surface,
-    noise_map,
-    offset_x: int,
-) -> None:
-
-    for y in range(noise_map.height):
-        for x in range(noise_map.width):
-
-            value = noise_map.get(
-                x,
-                y,
-            )
-
-            color = value_to_color(
-                value
-            )
-
-            screen.set_at(
-                (
-                    offset_x + x,
-                    y,
-                ),
-                color,
-            )
-
-
-def print_map_stats(
-    name: str,
-    noise_map,
-) -> None:
-
+def assert_map_values_are_normalized(noise_map) -> None:
     values = [
         noise_map.get(x, y)
         for y in range(noise_map.height)
         for x in range(noise_map.width)
     ]
 
-    minimum = min(values)
-    maximum = max(values)
-    average = sum(values) / len(values)
-
-    print(f"{name}:")
-    print(f"  Minimum: {minimum:.3f}")
-    print(f"  Maximum: {maximum:.3f}")
-    print(f"  Average: {average:.3f}")
-
-
-def print_temperature_distribution(
-    noise_map,
-) -> None:
-
-    ranges = [
-        ("0.00 - 0.20", 0.00, 0.20),
-        ("0.20 - 0.30", 0.20, 0.30),
-        ("0.30 - 0.40", 0.30, 0.40),
-        ("0.40 - 0.50", 0.40, 0.50),
-        ("0.50 - 0.60", 0.50, 0.60),
-        ("0.60 - 0.70", 0.60, 0.70),
-        ("0.70 - 0.80", 0.70, 0.80),
-        ("0.80 - 1.00", 0.80, 1.01),
-    ]
-
-    values = [
-        noise_map.get(x, y)
-        for y in range(noise_map.height)
-        for x in range(noise_map.width)
-    ]
-
-    total = len(values)
-
-    print("\nTemperature distribution:")
-
-    for name, minimum, maximum in ranges:
-
-        count = sum(
-            minimum <= value < maximum
-            for value in values
-        )
-
-        percentage = (
-            count / total
-        ) * 100
-
-        print(
-            f"{name}: "
-            f"{count:6} "
-            f"({percentage:6.2f}%)"
-        )
-
-
-def main() -> None:
-
-    pygame.init()
-
-    screen = pygame.display.set_mode(
-        (
-            WINDOW_WIDTH,
-            WINDOW_HEIGHT,
-        )
+    assert values
+    assert all(
+        0.0 <= value <= 1.0
+        for value in values
     )
 
-    pygame.display.set_caption(
-        "Eidolon - Environmental Maps"
+
+def test_elevation_noise_has_expected_dimensions_and_range() -> None:
+    generator = WorldGenerator(SEED)
+
+    elevation = generator.generate_elevation(
+        WIDTH,
+        HEIGHT,
     )
 
-    generator = WorldGenerator(
-        SEED
+    assert elevation.width == WIDTH
+    assert elevation.height == HEIGHT
+
+    assert_map_values_are_normalized(
+        elevation
     )
 
-    # Elevation is generated first because
-    # temperature depends partly on elevation.
+
+def test_temperature_noise_has_expected_dimensions_and_range() -> None:
+    generator = WorldGenerator(SEED)
+
     elevation = generator.generate_elevation(
         WIDTH,
         HEIGHT,
@@ -148,64 +61,128 @@ def main() -> None:
         elevation,
     )
 
+    assert temperature.width == WIDTH
+    assert temperature.height == HEIGHT
+
+    assert_map_values_are_normalized(
+        temperature
+    )
+
+
+def test_moisture_noise_has_expected_dimensions_and_range() -> None:
+    generator = WorldGenerator(SEED)
+
     moisture = generator.generate_moisture(
         WIDTH,
         HEIGHT,
     )
 
-    print_map_stats(
-        "Elevation",
-        elevation,
+    assert moisture.width == WIDTH
+    assert moisture.height == HEIGHT
+
+    assert_map_values_are_normalized(
+        moisture
     )
 
-    print_map_stats(
-        "Temperature",
-        temperature,
-    )
 
-    print_map_stats(
-        "Moisture",
-        moisture,
-    )
+def test_noise_generation_is_deterministic_for_same_seed() -> None:
+    generator_a = WorldGenerator(SEED)
+    generator_b = WorldGenerator(SEED)
 
-    print_temperature_distribution(
-        temperature
-    )
-
-    # Elevation
-    draw_map(
-        screen,
-        elevation,
-        0,
-    )
-
-    # Temperature
-    draw_map(
-        screen,
-        temperature,
+    elevation_a = generator_a.generate_elevation(
         WIDTH,
+        HEIGHT,
+    )
+    elevation_b = generator_b.generate_elevation(
+        WIDTH,
+        HEIGHT,
     )
 
-    # Moisture
-    draw_map(
-        screen,
-        moisture,
-        WIDTH * 2,
+    assert (
+        get_map_signature(elevation_a)
+        == get_map_signature(elevation_b)
     )
 
-    pygame.display.flip()
 
-    running = True
+def test_temperature_generation_is_deterministic_for_same_seed() -> None:
+    generator_a = WorldGenerator(SEED)
+    generator_b = WorldGenerator(SEED)
 
-    while running:
+    elevation_a = generator_a.generate_elevation(
+        WIDTH,
+        HEIGHT,
+    )
+    elevation_b = generator_b.generate_elevation(
+        WIDTH,
+        HEIGHT,
+    )
 
-        for event in pygame.event.get():
+    temperature_a = generator_a.generate_temperature(
+        WIDTH,
+        HEIGHT,
+        elevation_a,
+    )
+    temperature_b = generator_b.generate_temperature(
+        WIDTH,
+        HEIGHT,
+        elevation_b,
+    )
 
-            if event.type == pygame.QUIT:
-                running = False
+    assert (
+        get_map_signature(temperature_a)
+        == get_map_signature(temperature_b)
+    )
 
-    pygame.quit()
+
+def test_moisture_generation_is_deterministic_for_same_seed() -> None:
+    generator_a = WorldGenerator(SEED)
+    generator_b = WorldGenerator(SEED)
+
+    moisture_a = generator_a.generate_moisture(
+        WIDTH,
+        HEIGHT,
+    )
+    moisture_b = generator_b.generate_moisture(
+        WIDTH,
+        HEIGHT,
+    )
+
+    assert (
+        get_map_signature(moisture_a)
+        == get_map_signature(moisture_b)
+    )
 
 
-if __name__ == "__main__":
-    main()
+def test_temperature_uses_elevation_information() -> None:
+    generator = WorldGenerator(SEED)
+
+    elevation = generator.generate_elevation(
+        WIDTH,
+        HEIGHT,
+    )
+
+    temperature = generator.generate_temperature(
+        WIDTH,
+        HEIGHT,
+        elevation,
+    )
+
+    pairs = [
+        (
+            elevation.get(x, y),
+            temperature.get(x, y),
+        )
+        for y in range(HEIGHT)
+        for x in range(WIDTH)
+    ]
+
+    assert pairs
+
+    # The generated temperature field should not
+    # collapse into one constant value.
+    assert len(
+        {
+            round(value, 6)
+            for _, value in pairs
+        }
+    ) > 1

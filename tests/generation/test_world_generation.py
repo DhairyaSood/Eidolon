@@ -1,100 +1,72 @@
-from collections import Counter
-
 from eidolon.generation.world_generator import WorldGenerator
 from eidolon.world.position import Position
 
 
-WIDTH = 200
-HEIGHT = 200
-
+WIDTH = 80
+HEIGHT = 60
 SEED = 123
 
 
-def main() -> None:
-
-    generator = WorldGenerator(
-        SEED
+def get_world_signature(world) -> tuple:
+    return tuple(
+        (
+            tile.biome.name if tile.biome is not None else None,
+            round(tile.elevation, 8),
+            round(tile.temperature, 8),
+            round(tile.moisture, 8),
+        )
+        for row in world.tiles
+        for tile in row
     )
 
-    world = generator.generate_world(
+
+def test_world_generation_creates_valid_world() -> None:
+    world = WorldGenerator(SEED).generate_world(
         WIDTH,
         HEIGHT,
     )
 
-    print(
-        f"World size: "
-        f"{world.width} x {world.height}"
+    assert world.width == WIDTH
+    assert world.height == HEIGHT
+    assert len(world.tiles) == HEIGHT
+    assert all(
+        len(row) == WIDTH
+        for row in world.tiles
     )
 
-    biome_counts = Counter()
-
     for row in world.tiles:
-
         for tile in row:
-
-            biome_counts[tile.biome] += 1
-
+            assert tile.biome is not None
             assert 0.0 <= tile.elevation <= 1.0
             assert 0.0 <= tile.temperature <= 1.0
             assert 0.0 <= tile.moisture <= 1.0
 
-    total_tiles = WIDTH * HEIGHT
 
-    print("\nBiome distribution:")
+def test_world_generation_is_deterministic_for_same_seed() -> None:
+    world_a = WorldGenerator(SEED).generate_world(
+        WIDTH,
+        HEIGHT,
+    )
 
-    for biome, count in biome_counts.items():
+    world_b = WorldGenerator(SEED).generate_world(
+        WIDTH,
+        HEIGHT,
+    )
 
-        percentage = (
-            count / total_tiles
-        ) * 100
+    assert get_world_signature(world_a) == get_world_signature(world_b)
 
-        print(
-            f"{biome.name:10} "
-            f"{count:6} "
-            f"({percentage:6.2f}%)"
+
+def test_generated_world_accepts_valid_positions() -> None:
+    world = WorldGenerator(SEED).generate_world(
+        WIDTH,
+        HEIGHT,
+    )
+
+    tile = world.get_tile(
+        Position(
+            WIDTH - 1,
+            HEIGHT - 1,
         )
-
-    sample_position = Position(
-        100,
-        100,
     )
 
-    sample_tile = world.get_tile(
-        sample_position
-    )
-
-    print("\nSample tile:")
-
-    print(
-        f"  Position:    "
-        f"{sample_position}"
-    )
-
-    print(
-        f"  Biome:       "
-        f"{sample_tile.biome.name}"
-    )
-
-    print(
-        f"  Elevation:   "
-        f"{sample_tile.elevation:.3f}"
-    )
-
-    print(
-        f"  Temperature: "
-        f"{sample_tile.temperature:.3f}"
-    )
-
-    print(
-        f"  Moisture:    "
-        f"{sample_tile.moisture:.3f}"
-    )
-
-    print(
-        f"  Food:        "
-        f"{sample_tile.food:.3f}"
-    )
-
-
-if __name__ == "__main__":
-    main()
+    assert tile.biome is not None

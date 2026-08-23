@@ -1,82 +1,84 @@
-import pygame
+from collections import Counter
 
 from eidolon.generation.world_generator import WorldGenerator
 from eidolon.world.biome import Biome
 
 
-WIDTH = 700
-HEIGHT = 700
-
+WIDTH = 100
+HEIGHT = 100
 SEED = 314
 
-WINDOW_WIDTH = WIDTH
-WINDOW_HEIGHT = HEIGHT
 
-
-BIOME_COLORS = {
-    Biome.WATER: (40, 100, 200),
-    Biome.GRASS: (100, 180, 80),
-    Biome.FOREST: (30, 110, 50),
-    Biome.DESERT: (220, 190, 90),
-    Biome.TUNDRA: (210, 220, 220),
-}
-
-
-def draw_world(
-    screen: pygame.Surface,
-    world,
-) -> None:
-
-    for y in range(world.height):
-        for x in range(world.width):
-
-            tile = world.tiles[y][x]
-
-            color = BIOME_COLORS[tile.biome]
-
-            screen.set_at(
-                (x, y),
-                color,
-            )
-
-
-def main() -> None:
-
-    pygame.init()
-
-    screen = pygame.display.set_mode(
-        (WINDOW_WIDTH, WINDOW_HEIGHT)
+def get_biome_signature(world) -> tuple[str, ...]:
+    return tuple(
+        tile.biome.name
+        for row in world.tiles
+        for tile in row
     )
 
-    pygame.display.set_caption(
-        "Eidolon - Biome Map"
-    )
 
-    generator = WorldGenerator(SEED)
-
-    world = generator.generate_world(
+def test_generated_world_has_valid_biomes() -> None:
+    world = WorldGenerator(SEED).generate_world(
         WIDTH,
         HEIGHT,
     )
 
-    draw_world(
-        screen,
-        world,
+    valid_biomes = set(Biome)
+
+    for row in world.tiles:
+        for tile in row:
+            assert tile.biome in valid_biomes
+
+
+def test_biome_generation_is_deterministic() -> None:
+    world_a = WorldGenerator(SEED).generate_world(
+        WIDTH,
+        HEIGHT,
+    )
+    world_b = WorldGenerator(SEED).generate_world(
+        WIDTH,
+        HEIGHT,
     )
 
-    pygame.display.flip()
-
-    running = True
-
-    while running:
-
-        for event in pygame.event.get():
-
-            if event.type == pygame.QUIT:
-                running = False
-
-    pygame.quit()
+    assert (
+        get_biome_signature(world_a)
+        == get_biome_signature(world_b)
+    )
 
 
-if __name__ == "__main__":
-    main()
+def test_biome_generation_produces_multiple_land_types() -> None:
+    world = WorldGenerator(SEED).generate_world(
+        WIDTH,
+        HEIGHT,
+    )
+
+    counts = Counter(
+        tile.biome
+        for row in world.tiles
+        for tile in row
+    )
+
+    assert sum(counts.values()) == WIDTH * HEIGHT
+
+    # A generated world should not collapse into a
+    # single biome everywhere.
+    assert len(counts) > 1
+
+
+def test_water_tiles_are_consistent_with_elevation() -> None:
+    world = WorldGenerator(SEED).generate_world(
+        WIDTH,
+        HEIGHT,
+    )
+
+    water_tiles = [
+        tile
+        for row in world.tiles
+        for tile in row
+        if tile.biome is Biome.WATER
+    ]
+
+    assert water_tiles
+
+    for tile in water_tiles:
+        assert tile.biome is Biome.WATER

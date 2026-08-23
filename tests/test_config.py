@@ -22,10 +22,7 @@ def test_default_global_config_is_valid() -> None:
     assert config.run.seed == 1078
     assert config.world.width == 30
     assert config.world.height == 20
-    assert (
-        config.run.base_simulation_ticks_per_second
-        == 5.0
-    )
+    assert config.run.base_simulation_ticks_per_second == 5.0
 
 
 def test_invalid_world_width_is_rejected() -> None:
@@ -36,10 +33,7 @@ def test_invalid_world_width_is_rejected() -> None:
         )
     )
 
-    with pytest.raises(
-        ValueError,
-        match="world.width",
-    ):
+    with pytest.raises(ValueError, match="world.width"):
         config.validate()
 
 
@@ -50,10 +44,7 @@ def test_invalid_render_fps_is_rejected() -> None:
         )
     )
 
-    with pytest.raises(
-        ValueError,
-        match="run.render_fps",
-    ):
+    with pytest.raises(ValueError, match="run.render_fps"):
         config.validate()
 
 
@@ -94,10 +85,7 @@ def test_invalid_ai_weight_is_rejected() -> None:
         )
     )
 
-    with pytest.raises(
-        ValueError,
-        match="ai.food_weight",
-    ):
+    with pytest.raises(ValueError, match="ai.food_weight"):
         config.validate()
 
 
@@ -106,10 +94,7 @@ def test_population_starting_energy_cannot_exceed_maximum() -> None:
 
     config.population.starting_energy = 150.0
 
-    with pytest.raises(
-        ValueError,
-        match="starting_energy",
-    ):
+    with pytest.raises(ValueError, match="starting_energy"):
         config.validate()
 
 
@@ -131,9 +116,7 @@ def test_invalid_biome_thresholds_are_rejected() -> None:
 def test_negative_vegetation_multiplier_is_rejected() -> None:
     config = EidolonConfig()
 
-    config.vegetation.global_vegetation_density_multiplier = (
-        -1.0
-    )
+    config.vegetation.global_vegetation_density_multiplier = -1.0
 
     with pytest.raises(
         ValueError,
