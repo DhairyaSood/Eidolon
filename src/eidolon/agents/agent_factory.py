@@ -28,6 +28,7 @@ class AgentFactory:
         hunger: float | None = None,
         age: int | None = None,
         alive: bool = True,
+        last_reproduction_tick: int | None = None,
         recent_positions: deque[Position] | None = None,
     ) -> Agent:
         """Create an agent from explicit identity and phenotype.
@@ -67,5 +68,6 @@ class AgentFactory:
             ),
             recent_positions=recent_positions,
             alive=alive,
+            last_reproduction_tick=last_reproduction_tick,
             config=config,
         )

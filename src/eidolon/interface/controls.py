@@ -110,6 +110,39 @@ class Controls:
             key="center",
         )
 
+        x += 94
+
+        self._button(
+            surface,
+            "BIRTH PASS",
+            x,
+            button_y,
+            104,
+            key="birth-pass",
+        )
+
+        x += 114
+
+        self._button(
+            surface,
+            "ZOOM -",
+            x,
+            button_y,
+            68,
+            key="zoom-out",
+        )
+
+        x += 76
+
+        self._button(
+            surface,
+            "ZOOM +",
+            x,
+            button_y,
+            68,
+            key="zoom-in",
+        )
+
         right = rect.right - 20
 
         self._text(

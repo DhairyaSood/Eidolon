@@ -6,6 +6,7 @@ import pytest
 
 from eidolon.agents.phenotype import Phenotype
 from eidolon.agents.phenotype_factory import PhenotypeFactory
+from eidolon.agents.sex import Sex
 from eidolon.config import CONFIG
 
 
@@ -19,6 +20,18 @@ def test_phenotype_accepts_valid_values() -> None:
     assert phenotype.vision_radius == 4
     assert phenotype.metabolic_rate == 1.2
     assert phenotype.feeding_efficiency == 0.85
+    assert phenotype.sex is Sex.FEMALE
+
+
+def test_phenotype_accepts_sex() -> None:
+    phenotype = Phenotype(vision_radius=4, sex=Sex.MALE)
+
+    assert phenotype.sex is Sex.MALE
+
+
+def test_phenotype_rejects_invalid_sex() -> None:
+    with pytest.raises(TypeError, match="sex must be a Sex"):
+        Phenotype(vision_radius=4, sex="male")
 
 
 @pytest.mark.parametrize(
@@ -110,8 +123,19 @@ def test_initial_phenotype_factory_uses_configuration() -> None:
         rng=rng,
     )
 
-    assert phenotype == Phenotype(
-        vision_radius=config.phenotype.vision_radius,
-        metabolic_rate=config.phenotype.metabolic_rate,
-        feeding_efficiency=config.phenotype.feeding_efficiency,
+    assert config.phenotype.vision_radius.initial_minimum <= phenotype.vision_radius <= config.phenotype.vision_radius.initial_maximum
+    assert config.phenotype.metabolic_rate.initial_minimum <= phenotype.metabolic_rate <= config.phenotype.metabolic_rate.initial_maximum
+    assert config.phenotype.feeding_efficiency.initial_minimum <= phenotype.feeding_efficiency <= config.phenotype.feeding_efficiency.initial_maximum
+
+
+def test_initial_phenotype_factory_is_seeded() -> None:
+    first = PhenotypeFactory.create_initial(
+        config=CONFIG,
+        rng=random.Random(1234),
     )
+    second = PhenotypeFactory.create_initial(
+        config=CONFIG,
+        rng=random.Random(1234),
+    )
+
+    assert first == second

@@ -8,12 +8,21 @@ from dataclasses import (
     is_dataclass,
 )
 from enum import Enum
+from math import isfinite
 from typing import Any
 
 from eidolon.world.biome import Biome
 
 
 CONFIG_VERSION = 1
+
+
+def _is_finite_number(value: object) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and isfinite(value)
+    )
 
 
 @dataclass
@@ -26,8 +35,8 @@ class RunConfig:
 
 @dataclass
 class WorldConfig:
-    width: int = 30
-    height: int = 20
+    width: int = 56
+    height: int = 56
 
 
 @dataclass(frozen=True)
@@ -192,12 +201,67 @@ class VegetationConfig:
 class PopulationConfig:
     """Population-level initialization settings."""
 
-    initial_agent_spawn_probability: float = 0.05
+    initial_agent_spawn_probability: float = 0.4
     initial_population_limit: int | None = None
     starting_energy: float = 100.0
     starting_hunger: float = 0.0
     starting_age: int = 0
     recent_memory_size: int = 5
+
+
+@dataclass
+class BoundedIntegerTraitConfig:
+    minimum: int
+    maximum: int
+    initial_minimum: int
+    initial_maximum: int
+    mutation_probability: float
+    mutation_step: int
+
+    def validate(self, name: str) -> None:
+        values = (
+            self.minimum,
+            self.maximum,
+            self.initial_minimum,
+            self.initial_maximum,
+            self.mutation_step,
+        )
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in values):
+            raise TypeError(f"{name} bounds and mutation_step must be integers.")
+        if not self.minimum <= self.initial_minimum <= self.initial_maximum <= self.maximum:
+            raise ValueError(f"{name} initial range must be within its bounds.")
+        if not _is_finite_number(self.mutation_probability) or not 0.0 <= self.mutation_probability <= 1.0:
+            raise ValueError(f"{name}.mutation_probability must be in [0, 1].")
+        if self.mutation_probability > 0.0 and self.mutation_step < 1:
+            raise ValueError(f"{name}.mutation_step must be at least 1 when mutation is enabled.")
+
+
+@dataclass
+class BoundedFloatTraitConfig:
+    minimum: float
+    maximum: float
+    initial_minimum: float
+    initial_maximum: float
+    mutation_probability: float
+    mutation_magnitude: float
+
+    def validate(self, name: str) -> None:
+        values = (
+            self.minimum,
+            self.maximum,
+            self.initial_minimum,
+            self.initial_maximum,
+            self.mutation_probability,
+            self.mutation_magnitude,
+        )
+        if not all(_is_finite_number(value) for value in values):
+            raise ValueError(f"{name} values must be finite numbers.")
+        if not self.minimum <= self.initial_minimum <= self.initial_maximum <= self.maximum:
+            raise ValueError(f"{name} initial range must be within its bounds.")
+        if not 0.0 <= self.mutation_probability <= 1.0:
+            raise ValueError(f"{name}.mutation_probability must be in [0, 1].")
+        if self.mutation_magnitude < 0.0:
+            raise ValueError(f"{name}.mutation_magnitude cannot be negative.")
 
 
 @dataclass
@@ -209,33 +273,23 @@ class PhenotypeConfig:
     Phenotype instances without changing this configuration model.
     """
 
-    vision_radius: int = 2
-    metabolic_rate: float = 1.0
-    feeding_efficiency: float = 1.0
+    vision_radius: BoundedIntegerTraitConfig = field(
+        default_factory=lambda: BoundedIntegerTraitConfig(1, 8, 1, 4, 0.05, 1)
+    )
+    metabolic_rate: BoundedFloatTraitConfig = field(
+        default_factory=lambda: BoundedFloatTraitConfig(0.5, 1.5, 0.9, 1.1, 0.05, 0.05)
+    )
+    feeding_efficiency: BoundedFloatTraitConfig = field(
+        default_factory=lambda: BoundedFloatTraitConfig(0.5, 1.5, 0.9, 1.1, 0.05, 0.05)
+    )
+    female_birth_probability: float = 0.5
 
     def validate(self) -> None:
-        if (
-            isinstance(self.vision_radius, bool)
-            or not isinstance(self.vision_radius, int)
-        ):
-            raise TypeError(
-                "phenotype.vision_radius must be an integer."
-            )
-
-        if self.vision_radius <= 0:
-            raise ValueError(
-                "phenotype.vision_radius must be greater than zero."
-            )
-
-        if self.metabolic_rate <= 0.0:
-            raise ValueError(
-                "phenotype.metabolic_rate must be greater than zero."
-            )
-
-        if self.feeding_efficiency <= 0.0:
-            raise ValueError(
-                "phenotype.feeding_efficiency must be greater than zero."
-            )
+        self.vision_radius.validate("phenotype.vision_radius")
+        self.metabolic_rate.validate("phenotype.metabolic_rate")
+        self.feeding_efficiency.validate("phenotype.feeding_efficiency")
+        if not _is_finite_number(self.female_birth_probability) or not 0.0 <= self.female_birth_probability <= 1.0:
+            raise ValueError("phenotype.female_birth_probability must be in [0, 1].")
 
 
 @dataclass
@@ -253,6 +307,20 @@ class NeedsConfig:
     fixed_food_request: float = 1.0
     energy_per_food: float = 1.0
     hunger_reduction_per_food: float = 1.0
+    starvation_death_probability: float = 0.05
+
+
+@dataclass
+class ReproductionConfig:
+    """Global rules for sexual reproduction and newborn state."""
+
+    maturity_age: int = 50
+    maximum_hunger: float = 25.0
+    minimum_energy_after_cost: float = 45.0
+    parent_energy_cost: float = 20.0
+    cooldown_ticks: int = 120
+    newborn_energy: float = 30.0
+    newborn_hunger: float = 0.0
 
 
 @dataclass
@@ -282,6 +350,9 @@ class EidolonConfig:
     )
     needs: NeedsConfig = field(
         default_factory=NeedsConfig
+    )
+    reproduction: ReproductionConfig = field(
+        default_factory=ReproductionConfig
     )
     ai: AIConfig = field(default_factory=AIConfig)
 
@@ -399,6 +470,18 @@ class EidolonConfig:
                 "cannot be negative."
             )
 
+        if (
+            not _is_finite_number(
+                self.needs.starvation_death_probability
+            )
+            or not 0.0
+            <= self.needs.starvation_death_probability
+            <= 1.0
+        ):
+            raise ValueError(
+                "needs.starvation_death_probability must be in [0, 1]."
+            )
+
         if self.needs.maximum_energy <= 0:
             raise ValueError(
                 "needs.maximum_energy must be greater than zero."
@@ -423,6 +506,90 @@ class EidolonConfig:
             raise ValueError(
                 "needs.hunger_reduction_per_food "
                 "cannot be negative."
+            )
+
+        reproduction = self.reproduction
+
+        if (
+            isinstance(reproduction.maturity_age, bool)
+            or not isinstance(reproduction.maturity_age, int)
+            or reproduction.maturity_age < 0
+        ):
+            raise ValueError(
+                "reproduction.maturity_age must be a non-negative integer."
+            )
+
+        if (
+            isinstance(reproduction.cooldown_ticks, bool)
+            or not isinstance(reproduction.cooldown_ticks, int)
+            or reproduction.cooldown_ticks < 0
+        ):
+            raise ValueError(
+                "reproduction.cooldown_ticks must be a non-negative integer."
+            )
+
+        if (
+            not _is_finite_number(reproduction.maximum_hunger)
+            or not 0.0
+            <= reproduction.maximum_hunger
+            <= self.needs.maximum_hunger
+        ):
+            raise ValueError(
+                "reproduction.maximum_hunger must be within needs.maximum_hunger."
+            )
+
+        if (
+            not _is_finite_number(
+                reproduction.minimum_energy_after_cost
+            )
+            or not 0.0
+            <= reproduction.minimum_energy_after_cost
+            <= self.needs.maximum_energy
+        ):
+            raise ValueError(
+                "reproduction.minimum_energy_after_cost must be within needs.maximum_energy."
+            )
+
+        if (
+            not _is_finite_number(reproduction.parent_energy_cost)
+            or reproduction.parent_energy_cost < 0.0
+        ):
+            raise ValueError(
+                "reproduction.parent_energy_cost cannot be negative."
+            )
+
+        if (
+            reproduction.parent_energy_cost
+            + reproduction.minimum_energy_after_cost
+            > self.needs.maximum_energy
+        ):
+            raise ValueError(
+                "reproduction parent energy requirement cannot exceed needs.maximum_energy."
+            )
+
+        if (
+            not _is_finite_number(reproduction.newborn_energy)
+            or not 0.0
+            <= reproduction.newborn_energy
+            <= self.needs.maximum_energy
+        ):
+            raise ValueError(
+                "reproduction.newborn_energy must be within needs.maximum_energy."
+            )
+
+        if reproduction.newborn_energy > 2 * reproduction.parent_energy_cost:
+            raise ValueError(
+                "reproduction.newborn_energy cannot exceed total parent energy cost."
+            )
+
+        if (
+            not _is_finite_number(reproduction.newborn_hunger)
+            or not 0.0
+            <= reproduction.newborn_hunger
+            <= self.needs.maximum_hunger
+        ):
+            raise ValueError(
+                "reproduction.newborn_hunger must be within needs.maximum_hunger."
             )
 
         if (

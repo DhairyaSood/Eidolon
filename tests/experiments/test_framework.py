@@ -227,12 +227,13 @@ def test_phenotype_overrides_are_initialization_only() -> None:
     resolved = resolve_run_config(
         scenario,
         initialization_overrides=(
-            ConfigOverride("phenotype.vision_radius", 4),
+            ConfigOverride("phenotype.vision_radius.initial_minimum", 4),
+            ConfigOverride("phenotype.vision_radius.initial_maximum", 4),
         ),
     )
 
-    assert classify_override("phenotype.vision_radius") == "initialization"
-    assert resolved.phenotype.vision_radius == 4
+    assert classify_override("phenotype.vision_radius.initial_minimum") == "initialization"
+    assert resolved.phenotype.vision_radius.initial_minimum == 4
 
     simulation = build_initial_simulation(resolved)
 

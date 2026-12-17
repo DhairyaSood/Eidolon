@@ -10,6 +10,7 @@ class AgentIdentity:
     agent_id: int
     birth_tick: int = 0
     parent_ids: tuple[int, ...] = ()
+    generation: int = 0
 
     def __post_init__(self) -> None:
         if self.agent_id <= 0:
@@ -22,9 +23,15 @@ class AgentIdentity:
                 "birth_tick cannot be negative."
             )
 
-        if len(self.parent_ids) > 2:
+        if (
+            isinstance(self.generation, bool)
+            or not isinstance(self.generation, int)
+        ):
+            raise TypeError("generation must be an integer.")
+
+        if len(self.parent_ids) not in (0, 2):
             raise ValueError(
-                "parent_ids cannot contain more than two parents."
+                "parent_ids must contain exactly two parents or be empty."
             )
 
         if any(
@@ -38,4 +45,23 @@ class AgentIdentity:
         if self.agent_id in self.parent_ids:
             raise ValueError(
                 "an agent cannot be its own parent."
+            )
+
+        if len(set(self.parent_ids)) != len(self.parent_ids):
+            raise ValueError("parent_ids must be distinct.")
+
+        if self.parent_ids != tuple(sorted(self.parent_ids)):
+            raise ValueError("parent_ids must be in ascending order.")
+
+        if self.generation < 0:
+            raise ValueError("generation cannot be negative.")
+
+        if self.parent_ids and self.generation == 0:
+            raise ValueError(
+                "an agent with parents must have a generation."
+            )
+
+        if not self.parent_ids and self.generation != 0:
+            raise ValueError(
+                "a founder must have generation zero."
             )

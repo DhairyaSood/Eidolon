@@ -3,9 +3,12 @@ import pytest
 from eidolon.config import (
     AIConfig,
     BiomeConfig,
+    BoundedIntegerTraitConfig,
     EidolonConfig,
+    NeedsConfig,
     NoiseConfig,
     PhenotypeConfig,
+    ReproductionConfig,
     RunConfig,
     WorldConfig,
 )
@@ -21,9 +24,12 @@ def test_default_global_config_is_valid() -> None:
     config = EidolonConfig()
 
     assert config.run.seed == 1078
-    assert config.world.width == 30
-    assert config.world.height == 20
+    assert config.world.width == 56
+    assert config.world.height == 56
     assert config.run.base_simulation_ticks_per_second == 5.0
+    assert config.population.initial_agent_spawn_probability == 0.4
+    assert config.population.initial_population_limit is None
+    assert config.needs.starvation_death_probability == 0.05
 
 
 def test_invalid_world_width_is_rejected() -> None:
@@ -80,12 +86,21 @@ def test_invalid_spawn_probability_is_rejected() -> None:
 
 def test_non_integer_phenotype_vision_radius_is_rejected() -> None:
     config = EidolonConfig(
-        phenotype=PhenotypeConfig(vision_radius=1.5)
+        phenotype=PhenotypeConfig(
+            vision_radius=BoundedIntegerTraitConfig(
+                1,
+                8,
+                1.5,
+                4,
+                0.05,
+                1,
+            )
+        )
     )
 
     with pytest.raises(
         TypeError,
-        match="phenotype.vision_radius must be an integer",
+        match="phenotype.vision_radius bounds",
     ):
         config.validate()
 
@@ -99,6 +114,26 @@ def test_invalid_ai_weight_is_rejected() -> None:
     )
 
     with pytest.raises(ValueError, match="ai.food_weight"):
+        config.validate()
+
+
+def test_reproduction_energy_rules_are_validated() -> None:
+    config = EidolonConfig(
+        reproduction=ReproductionConfig(newborn_energy=50.0)
+    )
+
+    with pytest.raises(ValueError, match="newborn_energy"):
+        config.validate()
+
+
+def test_invalid_starvation_death_probability_is_rejected() -> None:
+    config = EidolonConfig(
+        needs=NeedsConfig(
+            starvation_death_probability=1.1
+        )
+    )
+
+    with pytest.raises(ValueError, match="starvation_death_probability"):
         config.validate()
 
 

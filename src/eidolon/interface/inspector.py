@@ -199,6 +199,27 @@ class Inspector:
             y,
         )
 
+        y = self._metric(
+            surface,
+            "GENERATION",
+            str(identity.generation),
+            x,
+            y,
+        )
+
+        parent_ids = (
+            ", ".join(str(value) for value in identity.parent_ids)
+            if identity.parent_ids
+            else "NONE"
+        )
+        y = self._metric(
+            surface,
+            "PARENTS",
+            parent_ids,
+            x,
+            y,
+        )
+
         y += 4
 
         # --------------------------------------------------------------
@@ -224,6 +245,14 @@ class Inspector:
 
         y = self._metric(
             surface,
+            "SEX",
+            phenotype.sex.value.upper(),
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
             "METABOLISM",
             f"{phenotype.metabolic_rate:0.2f}",
             x,
@@ -234,6 +263,70 @@ class Inspector:
             surface,
             "FEEDING",
             f"{phenotype.feeding_efficiency:0.2f}",
+            x,
+            y,
+        )
+
+        y += 4
+
+        # --------------------------------------------------------------
+        # Reproduction
+        # --------------------------------------------------------------
+
+        y = self._section(
+            surface,
+            "REPRODUCTION",
+            x,
+            y,
+        )
+
+        last_tick = selected_agent.last_reproduction_tick
+        y = self._metric(
+            surface,
+            "LAST SUCCESS",
+            (
+                f"{last_tick:,}"
+                if last_tick is not None
+                else "NEVER"
+            ),
+            x,
+            y,
+        )
+
+        cooldown_remaining = 0
+        if last_tick is not None:
+            elapsed = (
+                simulation.clock.tick - last_tick
+            )
+            cooldown_remaining = max(
+                0,
+                simulation.config.reproduction.cooldown_ticks
+                - elapsed,
+            )
+        y = self._metric(
+            surface,
+            "COOLDOWN",
+            str(cooldown_remaining),
+            x,
+            y,
+        )
+
+        newborn_age = selected_agent.age
+        y = self._metric(
+            surface,
+            "LIFE STAGE",
+            (
+                "NEWBORN"
+                if newborn_age is not None
+                and newborn_age <= 20
+                else "ADULT"
+                if (
+                    newborn_age is not None
+                    and newborn_age
+                    >= simulation.config.reproduction.maturity_age
+                )
+                else "JUVENILE"
+            ),
             x,
             y,
         )

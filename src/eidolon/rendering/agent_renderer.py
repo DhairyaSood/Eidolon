@@ -21,12 +21,33 @@ class AgentRenderer:
                 continue
             radius = max(2, min(7, int(2.2 + camera.zoom * 0.25)))
             is_selected = agent.id == selected_id
+            sex = (
+                agent.phenotype.sex.value
+                if agent.phenotype is not None
+                else "female"
+            )
+            age = agent.age if agent.age is not None else 0
+            if age <= 20:
+                newborn_radius = radius + 4 + min(5, age)
+                pygame.draw.circle(
+                    surface,
+                    self.theme.accent,
+                    (sx, sy),
+                    newborn_radius,
+                    1,
+                )
             if is_selected:
                 self._draw_selection_ring(surface, (sx, sy), radius)
                 self._draw_vision(surface, agent, camera, viewport)
             energy_ratio = max(0.0, min(1.0, agent.energy / 100.0))
             hunger_ratio = max(0.0, min(1.0, agent.hunger / 100.0))
-            color = self.theme.accent if is_selected else self._agent_color(energy_ratio, hunger_ratio)
+            color = (
+                self.theme.accent
+                if sex == "female"
+                else self.theme.info
+            )
+            if energy_ratio <= 0.25 or hunger_ratio >= 0.75:
+                color = self._agent_color(energy_ratio, hunger_ratio)
             pygame.draw.circle(surface, (6, 9, 12), (sx, sy), radius + 2)
             pygame.draw.circle(surface, color, (sx, sy), radius)
             if camera.zoom >= 3.0:

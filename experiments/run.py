@@ -30,6 +30,24 @@ EXPERIMENT_FILES = {
     "independent_replication": (
         DEFINITIONS_DIR / "independent_replication.py"
     ),
+    "no-reproduction-control": (
+        DEFINITIONS_DIR / "sexual_reproduction.py"
+    ),
+    "baseline-lifecycle": (
+        DEFINITIONS_DIR / "sexual_reproduction.py"
+    ),
+    "resource-pressure": (
+        DEFINITIONS_DIR / "sexual_reproduction.py"
+    ),
+    "mutation-sweep": (
+        DEFINITIONS_DIR / "sexual_reproduction.py"
+    ),
+    "initial-variation": (
+        DEFINITIONS_DIR / "sexual_reproduction.py"
+    ),
+    "starvation-mortality": (
+        DEFINITIONS_DIR / "sexual_reproduction.py"
+    ),
 }
 
 
@@ -71,6 +89,8 @@ def get_experiment(name: str):
     )
 
     try:
+        if hasattr(module, "EXPERIMENTS"):
+            return module.EXPERIMENTS[name]
         return module.EXPERIMENT
     except AttributeError as exc:
         raise AttributeError(
@@ -106,13 +126,17 @@ def run_experiment(name: str) -> int:
 
     baseline_run_id = (
         results.results[0].run_id
-        if len(results.results) == 2
+        if len(results.results) >= 2
         else None
     )
 
-    comparison = compare_results(
-        results.results,
-        baseline_run_id=baseline_run_id,
+    comparison = (
+        compare_results(
+            results.results,
+            baseline_run_id=baseline_run_id,
+        )
+        if len(results.results) >= 2
+        else None
     )
 
     analysis = analyze_results(

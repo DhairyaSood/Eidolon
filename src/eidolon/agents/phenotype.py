@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from eidolon.agents.sex import Sex
+
 
 @dataclass(frozen=True, slots=True)
 class Phenotype:
@@ -17,8 +19,12 @@ class Phenotype:
     vision_radius: int
     metabolic_rate: float = 1.0
     feeding_efficiency: float = 1.0
+    sex: Sex = Sex.FEMALE
 
     def __post_init__(self) -> None:
+        if not isinstance(self.sex, Sex):
+            raise TypeError("sex must be a Sex.")
+
         if (
             isinstance(self.vision_radius, bool)
             or not isinstance(self.vision_radius, int)
@@ -48,6 +54,7 @@ class Phenotype:
         vision_radius: int | None = None,
         metabolic_rate: float | None = None,
         feeding_efficiency: float | None = None,
+        sex: Sex | None = None,
     ) -> Phenotype:
         """Return a new phenotype with selected values replaced.
 
@@ -72,4 +79,5 @@ class Phenotype:
                 if feeding_efficiency is None
                 else feeding_efficiency
             ),
+            sex=self.sex if sex is None else sex,
         )

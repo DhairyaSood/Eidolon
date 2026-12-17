@@ -12,11 +12,12 @@ from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.phenotype import Phenotype
 from eidolon.config import EidolonConfig
 from eidolon.core.clock import SimulationClock
+from eidolon.core.population_lifecycle import PopulationLifecycle
 from eidolon.core.simulation import Simulation
 from eidolon.world.position import Position
 
 
-CHECKPOINT_SCHEMA_VERSION = 2
+CHECKPOINT_SCHEMA_VERSION = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class AgentState:
     age: int
     recent_positions: tuple[Position, ...]
     alive: bool
+    last_reproduction_tick: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +45,12 @@ class Checkpoint:
     rng_state: object
     scenario_id: str
     config_fingerprint: str
+    reproduction_rng_state: object | None = None
+    mutation_rng_state: object | None = None
+    next_agent_id: int | None = None
+    population_lifecycle: PopulationLifecycle | None = None
     schema_version: int = CHECKPOINT_SCHEMA_VERSION
+    mortality_rng_state: object | None = None
 
     @classmethod
     def capture(
@@ -63,6 +70,7 @@ class Checkpoint:
                     parent_ids=tuple(
                         agent.identity.parent_ids
                     ),
+                    generation=agent.identity.generation,
                 ),
                 phenotype=Phenotype(
                     vision_radius=(
@@ -74,6 +82,7 @@ class Checkpoint:
                     feeding_efficiency=(
                         agent.phenotype.feeding_efficiency
                     ),
+                    sex=agent.phenotype.sex,
                 ),
                 position=Position(
                     agent.position.x,
@@ -90,6 +99,9 @@ class Checkpoint:
                     for position in agent.recent_positions
                 ),
                 alive=bool(agent.alive),
+                last_reproduction_tick=(
+                    agent.last_reproduction_tick
+                ),
             )
             for agent in simulation.agents
         )
@@ -102,6 +114,33 @@ class Checkpoint:
             tick=simulation.clock.tick,
             rng_state=copy.deepcopy(
                 simulation.random.getstate()
+            ),
+            reproduction_rng_state=copy.deepcopy(
+                simulation.reproduction_rng.getstate()
+            ),
+            mutation_rng_state=copy.deepcopy(
+                simulation.mutation_rng.getstate()
+            ),
+            mortality_rng_state=copy.deepcopy(
+                simulation.mortality_rng.getstate()
+            ),
+            next_agent_id=int(
+                simulation.next_agent_id
+            ),
+            population_lifecycle=PopulationLifecycle(
+                initial_population=(
+                    simulation.population_lifecycle.initial_population
+                ),
+                births=simulation.population_lifecycle.births,
+                reproduction_attempts=(
+                    simulation.population_lifecycle.reproduction_attempts
+                ),
+                successful_matings=(
+                    simulation.population_lifecycle.successful_matings
+                ),
+                mutation_events=(
+                    simulation.population_lifecycle.mutation_events
+                ),
             ),
             scenario_id=scenario_id,
             config_fingerprint=config_fingerprint,
@@ -158,6 +197,7 @@ class Checkpoint:
                     parent_ids=tuple(
                         state.identity.parent_ids
                     ),
+                    generation=state.identity.generation,
                 ),
                 position=Position(
                     state.position.x,
@@ -173,6 +213,7 @@ class Checkpoint:
                     feeding_efficiency=(
                         state.phenotype.feeding_efficiency
                     ),
+                    sex=state.phenotype.sex,
                 ),
                 config=config,
                 energy=state.energy,
@@ -189,6 +230,9 @@ class Checkpoint:
                     maxlen=config.population.recent_memory_size,
                 ),
                 alive=state.alive,
+                last_reproduction_tick=(
+                    state.last_reproduction_tick
+                ),
             )
             for state in self.agents
         ]
@@ -196,6 +240,35 @@ class Checkpoint:
         rng = random.Random()
         rng.setstate(
             copy.deepcopy(self.rng_state)
+        )
+        reproduction_rng = random.Random()
+        if self.reproduction_rng_state is not None:
+            reproduction_rng.setstate(
+                copy.deepcopy(
+                    self.reproduction_rng_state
+                )
+            )
+        mutation_rng = random.Random()
+        if self.mutation_rng_state is not None:
+            mutation_rng.setstate(
+                copy.deepcopy(
+                    self.mutation_rng_state
+                )
+            )
+        mortality_rng = random.Random()
+        if self.mortality_rng_state is not None:
+            mortality_rng.setstate(
+                copy.deepcopy(
+                    self.mortality_rng_state
+                )
+            )
+
+        lifecycle = (
+            copy.deepcopy(
+                self.population_lifecycle
+            )
+            if self.population_lifecycle is not None
+            else None
         )
 
         clock = SimulationClock()
@@ -208,4 +281,9 @@ class Checkpoint:
             seed=config.run.seed,
             config=config,
             rng=rng,
+            reproduction_rng=reproduction_rng,
+            mutation_rng=mutation_rng,
+            mortality_rng=mortality_rng,
+            next_agent_id=self.next_agent_id,
+            population_lifecycle=lifecycle,
         )

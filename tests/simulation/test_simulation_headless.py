@@ -75,6 +75,20 @@ def test_headless_simulation_runs_and_preserves_world_invariants() -> None:
             validate_world(simulation)
 
     assert simulation.clock.tick == TOTAL_TICKS
-    assert len(simulation.agents) == initial_agents
+    assert simulation.population_lifecycle.initial_population == initial_agents
+    assert len(simulation.agents) == (
+        initial_agents
+        + simulation.population_lifecycle.births
+    )
+    assert simulation.population_lifecycle.births > 0
+    assert len({agent.id for agent in simulation.agents}) == len(
+        simulation.agents
+    )
+    living_positions = [
+        agent.position
+        for agent in simulation.agents
+        if agent.alive
+    ]
+    assert len(set(living_positions)) == len(living_positions)
 
     validate_world(simulation)

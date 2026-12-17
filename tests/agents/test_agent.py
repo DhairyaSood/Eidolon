@@ -17,6 +17,7 @@ def test_agent_has_separate_identity_phenotype_and_state() -> None:
         agent_id=7,
         birth_tick=12,
         parent_ids=(2, 3),
+        generation=1,
     )
 
     phenotype = Phenotype(
@@ -46,11 +47,9 @@ def test_agent_has_separate_identity_phenotype_and_state() -> None:
 
 def test_agent_uses_configured_initial_state_when_omitted() -> None:
     phenotype = Phenotype(
-        vision_radius=CONFIG.phenotype.vision_radius,
-        metabolic_rate=CONFIG.phenotype.metabolic_rate,
-        feeding_efficiency=(
-            CONFIG.phenotype.feeding_efficiency
-        ),
+        vision_radius=2,
+        metabolic_rate=1.0,
+        feeding_efficiency=1.0,
     )
 
     agent = AgentFactory.create(
@@ -136,3 +135,30 @@ def test_agent_vision_property_reads_from_phenotype() -> None:
 
     assert agent.vision_radius == 6
     assert agent.vision_radius == agent.phenotype.vision_radius
+
+
+def test_agent_tracks_the_last_successful_reproduction() -> None:
+    phenotype = Phenotype(vision_radius=2)
+
+    agent = AgentFactory.create(
+        identity=AgentIdentity(agent_id=4),
+        position=Position(0, 0),
+        phenotype=phenotype,
+        config=CONFIG,
+        last_reproduction_tick=20,
+    )
+
+    assert agent.last_reproduction_tick == 20
+
+
+def test_agent_rejects_invalid_last_reproduction_tick() -> None:
+    with pytest.raises(
+        ValueError,
+        match="last_reproduction_tick must be a non-negative integer",
+    ):
+        Agent(
+            id=4,
+            position=Position(0, 0),
+            last_reproduction_tick=-1,
+            config=CONFIG,
+        )

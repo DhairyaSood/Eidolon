@@ -505,6 +505,12 @@ Run the current application:
 
     python src/eidolon/main.py
 
+The default launch uses a 56x56 world and a 0.4 agent spawn probability, with no
+initial population cap. At the default seed this generates around 1,000 agents;
+the exact count varies with the seed and food distribution. There is no
+population ceiling. An agent at zero energy has a 0.05 starvation-death chance
+per tick. World and population settings are in `src/eidolon/config.py`.
+
 Run a generation test:
 
     python tests/generation/test_world_generation.py

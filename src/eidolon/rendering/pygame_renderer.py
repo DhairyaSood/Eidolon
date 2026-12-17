@@ -18,6 +18,22 @@ from eidolon.interface.timeline import Timeline
 from eidolon.interface.ui import UI
 
 
+def _recent_birth_count(simulation) -> int:
+    first_recent_tick = max(
+        0,
+        simulation.clock.tick - 1,
+    )
+    return sum(
+        1
+        for agent in simulation.agents
+        if agent.alive
+        and agent.identity is not None
+        and first_recent_tick
+        <= agent.identity.birth_tick
+        <= simulation.clock.tick
+    )
+
+
 def _enable_windows_dpi_awareness() -> None:
     """Prevent Windows from blurring the Pygame surface."""
 
@@ -44,8 +60,8 @@ class PygameRenderer(Renderer):
     MIN_WIDTH = 1180
     MIN_HEIGHT = 700
 
-    MAX_WIDTH = 1600
-    MAX_HEIGHT = 900
+    MAX_WIDTH = 1920
+    MAX_HEIGHT = 1080
 
     SCREEN_MARGIN_X = 80
     SCREEN_MARGIN_Y = 100
@@ -357,6 +373,19 @@ class PygameRenderer(Renderer):
         elif key == pygame.K_3:
             self.speed = 100
 
+        elif key in (
+            pygame.K_EQUALS,
+            pygame.K_PLUS,
+            pygame.K_KP_PLUS,
+        ):
+            self._zoom_camera(1.2)
+
+        elif key in (
+            pygame.K_MINUS,
+            pygame.K_KP_MINUS,
+        ):
+            self._zoom_camera(1.0 / 1.2)
+
         elif (
             key == pygame.K_f
             and self.selected_agent is not None
@@ -432,6 +461,12 @@ class PygameRenderer(Renderer):
                 padding=18.0,
             )
 
+        elif command == "zoom-in":
+            self._zoom_camera(1.2)
+
+        elif command == "zoom-out":
+            self._zoom_camera(1.0 / 1.2)
+
         elif command == "center":
             if self.selected_agent is not None:
                 self.follow_selected = False
@@ -447,6 +482,24 @@ class PygameRenderer(Renderer):
                 self.camera.center_on_world(
                     self._world
                 )
+
+        elif command == "birth-pass":
+            if self._last_simulation is not None:
+                self._last_simulation.run_reproduction_pass()
+
+    def _zoom_camera(
+        self,
+        factor: float,
+    ) -> None:
+        self.camera.zoom_at(
+            factor,
+            self.ui.world_rect.center,
+            self.ui.world_rect,
+        )
+        self.camera.clamp_to_world(
+            self._world,
+            self.ui.world_rect,
+        )
 
     def consume_pending_steps(
         self,
@@ -580,6 +633,12 @@ class PygameRenderer(Renderer):
             (
                 "SPEED",
                 f"{self.speed}×",
+            ),
+            (
+                "BIRTHS",
+                str(
+                    simulation.population_lifecycle.births
+                ),
             ),
         ]
 
@@ -753,6 +812,42 @@ class PygameRenderer(Renderer):
                 chip.y + 5,
             ),
         )
+
+        newborn_count = _recent_birth_count(simulation)
+        if newborn_count:
+            birth_label = self.fonts.mono(
+                10,
+                bold=True,
+            ).render(
+                f"NEW CHILD ×{newborn_count}",
+                True,
+                self.theme.accent,
+            )
+            birth_chip = pygame.Rect(
+                rect.x + 14,
+                rect.bottom - 38,
+                birth_label.get_width() + 20,
+                26,
+            )
+            pygame.draw.rect(
+                self.screen,
+                self.theme.panel,
+                birth_chip,
+                border_radius=4,
+            )
+            pygame.draw.rect(
+                self.screen,
+                self.theme.accent_dim,
+                birth_chip,
+                1,
+                border_radius=4,
+            )
+            self.screen.blit(
+                birth_label,
+                birth_label.get_rect(
+                    center=birth_chip.center,
+                ),
+            )
 
     def _render_right_panel(
         self,

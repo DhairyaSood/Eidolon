@@ -32,13 +32,14 @@ _INITIALIZATION_ALLOWED_PREFIXES = (
     "population.starting_hunger",
     "population.starting_age",
     "population.recent_memory_size",
-    "phenotype.",
 )
 
 _RUNTIME_ALLOWED_PREFIXES = (
     "vegetation.global_food_growth_multiplier",
     "needs.",
     "ai.",
+    "reproduction.",
+    "phenotype.",
 )
 
 _RUN_CONFIGURATION_FORBIDDEN_PREFIXES = (
@@ -106,6 +107,21 @@ def classify_override(path: str) -> str:
         raise ValueError(
             f"configuration path '{normalized}' is execution-only and cannot be overridden."
         )
+    if normalized.startswith("phenotype."):
+        if (
+            ".initial_" in normalized
+            or normalized == "phenotype.female_birth_probability"
+        ):
+            return "initialization"
+        if (
+            ".mutation_" in normalized
+        ):
+            return "runtime"
+        raise ValueError(
+            f"configuration path '{normalized}' is not a supported phenotype override."
+        )
+    if normalized.startswith("reproduction."):
+        return "runtime"
     if normalized.startswith(_INITIALIZATION_ALLOWED_PREFIXES):
         return "initialization"
     if normalized.startswith(_RUNTIME_ALLOWED_PREFIXES):

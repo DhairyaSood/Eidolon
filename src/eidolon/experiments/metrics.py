@@ -299,6 +299,78 @@ def _feeding_efficiency_variance(
     return _variance(values)
 
 
+def _initial_population(simulation: Simulation) -> float:
+    return float(
+        simulation.population_lifecycle.initial_population
+    )
+
+
+def _births(simulation: Simulation) -> float:
+    return float(simulation.population_lifecycle.births)
+
+
+def _reproduction_attempts(simulation: Simulation) -> float:
+    return float(
+        simulation.population_lifecycle.reproduction_attempts
+    )
+
+
+def _successful_matings(simulation: Simulation) -> float:
+    return float(
+        simulation.population_lifecycle.successful_matings
+    )
+
+
+def _mutation_events(simulation: Simulation) -> float:
+    return float(
+        simulation.population_lifecycle.mutation_events
+    )
+
+
+def _reproduction_rate(simulation: Simulation) -> float:
+    if simulation.clock.tick <= 0:
+        return 0.0
+    return (
+        simulation.population_lifecycle.successful_matings
+        / simulation.clock.tick
+    )
+
+
+def _female_alive(simulation: Simulation) -> float:
+    return float(
+        sum(
+            agent.alive
+            and agent.phenotype is not None
+            and agent.phenotype.sex.value == "female"
+            for agent in simulation.agents
+        )
+    )
+
+
+def _male_alive(simulation: Simulation) -> float:
+    return float(
+        sum(
+            agent.alive
+            and agent.phenotype is not None
+            and agent.phenotype.sex.value == "male"
+            for agent in simulation.agents
+        )
+    )
+
+
+def _average_generation(simulation: Simulation) -> float:
+    agents = _alive_agents(simulation)
+    return (
+        sum(
+            agent.identity.generation
+            for agent in agents
+        )
+        / len(agents)
+        if agents
+        else 0.0
+    )
+
+
 def _total_food(
     simulation: Simulation,
 ) -> float:
@@ -394,6 +466,60 @@ def default_metric_registry() -> MetricRegistry:
                 _population(sim)
                 - _alive_population(sim)
             ),
+        ),
+        MetricDefinition(
+            "population.initial",
+            "Initial Population",
+            "agents",
+            _initial_population,
+        ),
+        MetricDefinition(
+            "population.births",
+            "Births",
+            "agents",
+            _births,
+        ),
+        MetricDefinition(
+            "population.reproduction_attempts",
+            "Reproduction Attempts",
+            "pairs",
+            _reproduction_attempts,
+        ),
+        MetricDefinition(
+            "population.successful_matings",
+            "Successful Matings",
+            "matings",
+            _successful_matings,
+        ),
+        MetricDefinition(
+            "population.mutation_events",
+            "Mutation Events",
+            "events",
+            _mutation_events,
+        ),
+        MetricDefinition(
+            "population.reproduction_rate",
+            "Reproduction Rate",
+            "matings/tick",
+            _reproduction_rate,
+        ),
+        MetricDefinition(
+            "population.female_alive",
+            "Female Alive",
+            "agents",
+            _female_alive,
+        ),
+        MetricDefinition(
+            "population.male_alive",
+            "Male Alive",
+            "agents",
+            _male_alive,
+        ),
+        MetricDefinition(
+            "agent.average_generation",
+            "Average Generation",
+            "generation",
+            _average_generation,
         ),
         MetricDefinition(
             "population.average_age",

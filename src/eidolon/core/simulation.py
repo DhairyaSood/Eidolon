@@ -4,6 +4,7 @@ import random
 
 from eidolon.agents.agent import Agent
 from eidolon.agents.physiology import Physiology
+from eidolon.agents.reproduction import ReproductionSystem
 from eidolon.ai.decision import choose_food_target
 from eidolon.ai.perception import find_visible_food
 from eidolon.config import CONFIG, EidolonConfig
@@ -12,6 +13,12 @@ from eidolon.core.food_system import FoodSystem
 from eidolon.world.geometry import MOVEMENT_DIRECTIONS
 from eidolon.world.position import Position
 from eidolon.world.world import World
+from eidolon.core.population_lifecycle import PopulationLifecycle
+
+
+REPRODUCTION_RNG_SEED_OFFSET = 4
+MUTATION_RNG_SEED_OFFSET = 5
+MORTALITY_RNG_SEED_OFFSET = 6
 
 
 class Simulation:
@@ -31,6 +38,11 @@ class Simulation:
         seed: int | None = None,
         config: EidolonConfig | None = None,
         rng: random.Random | None = None,
+        reproduction_rng: random.Random | None = None,
+        mutation_rng: random.Random | None = None,
+        next_agent_id: int | None = None,
+        population_lifecycle: PopulationLifecycle | None = None,
+        mortality_rng: random.Random | None = None,
     ):
         self.world = world
         self.agents = agents
@@ -48,6 +60,45 @@ class Simulation:
             if rng is not None
             else random.Random(runtime_seed)
         )
+        self.reproduction_rng = (
+            reproduction_rng
+            if reproduction_rng is not None
+            else random.Random(runtime_seed + REPRODUCTION_RNG_SEED_OFFSET)
+        )
+        self.mutation_rng = (
+            mutation_rng
+            if mutation_rng is not None
+            else random.Random(runtime_seed + MUTATION_RNG_SEED_OFFSET)
+        )
+        self.mortality_rng = (
+            mortality_rng
+            if mortality_rng is not None
+            else random.Random(runtime_seed + MORTALITY_RNG_SEED_OFFSET)
+        )
+        self.reproduction_system = ReproductionSystem()
+        initial_population = sum(
+            1 for agent in agents if agent.alive
+        )
+        self.population_lifecycle = (
+            population_lifecycle
+            if population_lifecycle is not None
+            else PopulationLifecycle(
+                initial_population=initial_population,
+            )
+        )
+        self.next_agent_id = (
+            next_agent_id
+            if next_agent_id is not None
+            else max(
+                (agent.id for agent in agents),
+                default=0,
+            )
+            + 1
+        )
+        self._occupancy_index: dict[
+            Position,
+            list[Agent],
+        ] | None = None
 
         self.food_system = FoodSystem(self.config)
 
@@ -63,13 +114,52 @@ class Simulation:
         )
 
         self.update_all_agents()
+        self.run_reproduction_pass()
         self.clock.advance()
+
+    def run_reproduction_pass(self):
+        """Run a reproduction pass and append successful newborns."""
+        result = self.reproduction_system.reproduce(
+            world=self.world,
+            agents=tuple(self.agents),
+            tick=self.clock.tick,
+            next_agent_id=self.next_agent_id,
+            config=self.config,
+            reproduction_rng=self.reproduction_rng,
+            mutation_rng=self.mutation_rng,
+        )
+        self.agents.extend(result.offspring)
+        self.next_agent_id += result.successful_births
+        self.population_lifecycle.reproduction_attempts += (
+            result.attempted_pairs
+        )
+        self.population_lifecycle.successful_matings += (
+            result.successful_births
+        )
+        self.population_lifecycle.births += (
+            result.successful_births
+        )
+        self.population_lifecycle.mutation_events += (
+            result.mutation_events
+        )
+        return result
 
     def update_all_agents(self) -> None:
         """Update every living agent for the current tick."""
 
+        self._occupancy_index = {}
         for agent in self.agents:
-            self.update_agent(agent)
+            if agent.alive:
+                self._occupancy_index.setdefault(
+                    agent.position,
+                    [],
+                ).append(agent)
+
+        try:
+            for agent in self.agents:
+                self.update_agent(agent)
+        finally:
+            self._occupancy_index = None
 
     def update_agent(self, agent: Agent) -> None:
         """Advance one agent through its current tick."""
@@ -130,8 +220,14 @@ class Simulation:
 
         agent.age += 1
 
-        if agent.energy <= 0.0:
+        if (
+            agent.energy <= 0.0
+            and self.config.needs.starvation_death_probability > 0.0
+            and self.mortality_rng.random()
+            < self.config.needs.starvation_death_probability
+        ):
             agent.alive = False
+            self._remove_from_occupancy_index(agent)
 
     def eat(self, agent: Agent) -> None:
         """Consume food and apply phenotype-dependent benefits."""
@@ -196,10 +292,17 @@ class Simulation:
         ):
             return
 
+        old_position = agent.position
+        self._remove_from_occupancy_index(agent)
         agent.recent_positions.append(
-            agent.position
+            old_position
         )
         agent.position = new_position
+        if self._occupancy_index is not None:
+            self._occupancy_index.setdefault(
+                new_position,
+                [],
+            ).append(agent)
 
     def move_towards(
         self,
@@ -285,9 +388,34 @@ class Simulation:
     ) -> bool:
         """Return whether another living agent occupies a position."""
 
+        if self._occupancy_index is not None:
+            return any(
+                agent is not current_agent and agent.alive
+                for agent in self._occupancy_index.get(position, ())
+            )
+
         return any(
             agent is not current_agent
             and agent.alive
             and agent.position == position
             for agent in self.agents
         )
+
+    def _remove_from_occupancy_index(
+        self,
+        agent: Agent,
+    ) -> None:
+        if self._occupancy_index is None:
+            return
+
+        occupants = self._occupancy_index.get(agent.position)
+        if occupants is None:
+            return
+
+        occupants[:] = [
+            occupant
+            for occupant in occupants
+            if occupant is not agent
+        ]
+        if not occupants:
+            del self._occupancy_index[agent.position]

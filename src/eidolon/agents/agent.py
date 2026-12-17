@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+import random
 
 from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.phenotype import Phenotype
+from eidolon.agents.phenotype_factory import PhenotypeFactory
 from eidolon.config import CONFIG, EidolonConfig
 from eidolon.world.position import Position
 
@@ -26,6 +28,7 @@ class Agent:
     phenotype: Phenotype | None = None
     recent_positions: deque[Position] | None = None
     alive: bool = True
+    last_reproduction_tick: int | None = None
     identity: AgentIdentity | None = None
     config: EidolonConfig | None = field(
         default=None,
@@ -40,7 +43,7 @@ class Agent:
         if self.identity is None:
             self.identity = AgentIdentity(
                 agent_id=self.id,
-                birth_tick=self.age or 0,
+                birth_tick=0,
             )
         elif self.identity.agent_id != self.id:
             raise ValueError(
@@ -48,12 +51,9 @@ class Agent:
             )
 
         if self.phenotype is None:
-            self.phenotype = Phenotype(
-                vision_radius=config.phenotype.vision_radius,
-                metabolic_rate=config.phenotype.metabolic_rate,
-                feeding_efficiency=(
-                    config.phenotype.feeding_efficiency
-                ),
+            self.phenotype = PhenotypeFactory.create_initial(
+                config=config,
+                rng=random.Random(config.run.seed),
             )
 
         if self.energy is None:
@@ -64,6 +64,18 @@ class Agent:
 
         if self.age is None:
             self.age = population.starting_age
+
+        if (
+            self.last_reproduction_tick is not None
+            and (
+                isinstance(self.last_reproduction_tick, bool)
+                or not isinstance(self.last_reproduction_tick, int)
+                or self.last_reproduction_tick < 0
+            )
+        ):
+            raise ValueError(
+                "last_reproduction_tick must be a non-negative integer."
+            )
 
         if self.recent_positions is None:
             self.recent_positions = deque(

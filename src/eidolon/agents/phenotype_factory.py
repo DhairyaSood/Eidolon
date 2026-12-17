@@ -3,6 +3,7 @@ from __future__ import annotations
 import random
 
 from eidolon.agents.phenotype import Phenotype
+from eidolon.agents.sex import Sex
 from eidolon.config import EidolonConfig
 
 
@@ -23,11 +24,7 @@ class PhenotypeFactory:
         config: EidolonConfig,
         rng: random.Random,
     ) -> Phenotype:
-        """Create the initial phenotype for an agent.
-
-        The current default configuration uses fixed phenotype values.
-        The RNG is reserved for future stochastic trait distributions.
-        """
+        """Create a seeded phenotype within configured initial ranges."""
 
         if not isinstance(rng, random.Random):
             raise TypeError(
@@ -37,9 +34,21 @@ class PhenotypeFactory:
         phenotype_config = config.phenotype
 
         return Phenotype(
-            vision_radius=phenotype_config.vision_radius,
-            metabolic_rate=phenotype_config.metabolic_rate,
-            feeding_efficiency=(
-                phenotype_config.feeding_efficiency
+            vision_radius=rng.randint(
+                phenotype_config.vision_radius.initial_minimum,
+                phenotype_config.vision_radius.initial_maximum,
+            ),
+            metabolic_rate=rng.uniform(
+                phenotype_config.metabolic_rate.initial_minimum,
+                phenotype_config.metabolic_rate.initial_maximum,
+            ),
+            feeding_efficiency=rng.uniform(
+                phenotype_config.feeding_efficiency.initial_minimum,
+                phenotype_config.feeding_efficiency.initial_maximum,
+            ),
+            sex=(
+                Sex.FEMALE
+                if rng.random() < phenotype_config.female_birth_probability
+                else Sex.MALE
             ),
         )
