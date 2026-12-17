@@ -16,6 +16,11 @@ from eidolon.experiments import (
     analyze_results,
     compare_results,
 )
+from eidolon.experiments.scenario import (
+    build_initial_simulation,
+    classify_override,
+    resolve_run_config,
+)
 
 
 def make_scenario(seed: int = 1234) -> Scenario:
@@ -216,6 +221,34 @@ def test_shared_checkpoint_rejects_initialization_overrides() -> None:
         ExperimentRunner().run(spec)
 
 
+def test_phenotype_overrides_are_initialization_only() -> None:
+    scenario = make_scenario()
+
+    resolved = resolve_run_config(
+        scenario,
+        initialization_overrides=(
+            ConfigOverride("phenotype.vision_radius", 4),
+        ),
+    )
+
+    assert classify_override("phenotype.vision_radius") == "initialization"
+    assert resolved.phenotype.vision_radius == 4
+
+    simulation = build_initial_simulation(resolved)
+
+    assert simulation.agents
+    assert {
+        agent.phenotype.vision_radius
+        for agent in simulation.agents
+    } == {4}
+
+    with pytest.raises(
+        ValueError,
+        match="population.starting_vision_radius",
+    ):
+        classify_override("population.starting_vision_radius")
+
+
 def test_invalid_override_fails_before_execution() -> None:
     scenario = make_scenario()
 
@@ -249,6 +282,14 @@ def test_checkpoint_restoration_is_deterministic_and_isolated() -> None:
 
     simulation_a = checkpoint.restore(config_a)
     simulation_b = checkpoint.restore(config_b)
+
+    assert [
+        (agent.identity, agent.phenotype)
+        for agent in simulation_a.agents
+    ] == [
+        (agent.identity, agent.phenotype)
+        for agent in simulation_b.agents
+    ]
 
     for _ in range(10):
         simulation_a.step()

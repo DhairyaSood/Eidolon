@@ -7,29 +7,36 @@ from dataclasses import dataclass
 from typing import Any
 
 from eidolon.agents.agent import Agent
+from eidolon.agents.agent_factory import AgentFactory
+from eidolon.agents.identity import AgentIdentity
+from eidolon.agents.phenotype import Phenotype
 from eidolon.config import EidolonConfig
 from eidolon.core.clock import SimulationClock
 from eidolon.core.simulation import Simulation
 from eidolon.world.position import Position
 
 
-CHECKPOINT_SCHEMA_VERSION = 1
+CHECKPOINT_SCHEMA_VERSION = 2
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class AgentState:
-    id: int
+    """Complete checkpoint state for one agent."""
+
+    identity: AgentIdentity
+    phenotype: Phenotype
     position: Position
     energy: float
     hunger: float
     age: int
-    vision_radius: int
     recent_positions: tuple[Position, ...]
     alive: bool
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Checkpoint:
+    """Deterministic simulation checkpoint."""
+
     world_state: Any
     agents: tuple[AgentState, ...]
     tick: int
@@ -46,27 +53,56 @@ class Checkpoint:
         scenario_id: str,
         config_fingerprint: str,
     ) -> "Checkpoint":
+        """Capture the complete restorable simulation state."""
+
         agents = tuple(
             AgentState(
-                id=agent.id,
-                position=Position(agent.position.x, agent.position.y),
+                identity=AgentIdentity(
+                    agent_id=agent.identity.agent_id,
+                    birth_tick=agent.identity.birth_tick,
+                    parent_ids=tuple(
+                        agent.identity.parent_ids
+                    ),
+                ),
+                phenotype=Phenotype(
+                    vision_radius=(
+                        agent.phenotype.vision_radius
+                    ),
+                    metabolic_rate=(
+                        agent.phenotype.metabolic_rate
+                    ),
+                    feeding_efficiency=(
+                        agent.phenotype.feeding_efficiency
+                    ),
+                ),
+                position=Position(
+                    agent.position.x,
+                    agent.position.y,
+                ),
                 energy=float(agent.energy),
                 hunger=float(agent.hunger),
                 age=int(agent.age),
-                vision_radius=int(agent.vision_radius),
                 recent_positions=tuple(
-                    Position(position.x, position.y)
+                    Position(
+                        position.x,
+                        position.y,
+                    )
                     for position in agent.recent_positions
                 ),
                 alive=bool(agent.alive),
             )
             for agent in simulation.agents
         )
+
         return cls(
-            world_state=copy.deepcopy(simulation.world),
+            world_state=copy.deepcopy(
+                simulation.world
+            ),
             agents=agents,
             tick=simulation.clock.tick,
-            rng_state=copy.deepcopy(simulation.random.getstate()),
+            rng_state=copy.deepcopy(
+                simulation.random.getstate()
+            ),
             scenario_id=scenario_id,
             config_fingerprint=config_fingerprint,
         )
@@ -78,43 +114,90 @@ class Checkpoint:
         expected_scenario_id: str | None = None,
         expected_config_fingerprint: str | None = None,
     ) -> Simulation:
-        if self.schema_version != CHECKPOINT_SCHEMA_VERSION:
-            raise ValueError(
-                f"unsupported checkpoint schema version: {self.schema_version}"
-            )
-        if expected_scenario_id is not None and self.scenario_id != expected_scenario_id:
-            raise ValueError(
-                f"checkpoint belongs to scenario '{self.scenario_id}', "
-                f"not '{expected_scenario_id}'."
-            )
-        if expected_config_fingerprint is not None and (
-            self.config_fingerprint != expected_config_fingerprint
+        """Restore an independent simulation from this checkpoint."""
+
+        if (
+            self.schema_version
+            != CHECKPOINT_SCHEMA_VERSION
         ):
             raise ValueError(
-                "checkpoint configuration fingerprint is incompatible with the requested state."
+                "unsupported checkpoint schema version: "
+                f"{self.schema_version}"
             )
 
-        world = copy.deepcopy(self.world_state)
+        if (
+            expected_scenario_id is not None
+            and self.scenario_id
+            != expected_scenario_id
+        ):
+            raise ValueError(
+                f"checkpoint belongs to scenario "
+                f"'{self.scenario_id}', not "
+                f"'{expected_scenario_id}'."
+            )
+
+        if (
+            expected_config_fingerprint is not None
+            and self.config_fingerprint
+            != expected_config_fingerprint
+        ):
+            raise ValueError(
+                "checkpoint configuration fingerprint "
+                "is incompatible with the requested state."
+            )
+
+        world = copy.deepcopy(
+            self.world_state
+        )
+
         agents = [
-            Agent(
-                id=state.id,
-                position=Position(state.position.x, state.position.y),
+            AgentFactory.create(
+                identity=AgentIdentity(
+                    agent_id=state.identity.agent_id,
+                    birth_tick=state.identity.birth_tick,
+                    parent_ids=tuple(
+                        state.identity.parent_ids
+                    ),
+                ),
+                position=Position(
+                    state.position.x,
+                    state.position.y,
+                ),
+                phenotype=Phenotype(
+                    vision_radius=(
+                        state.phenotype.vision_radius
+                    ),
+                    metabolic_rate=(
+                        state.phenotype.metabolic_rate
+                    ),
+                    feeding_efficiency=(
+                        state.phenotype.feeding_efficiency
+                    ),
+                ),
+                config=config,
                 energy=state.energy,
                 hunger=state.hunger,
                 age=state.age,
-                vision_radius=state.vision_radius,
                 recent_positions=deque(
-                    state.recent_positions,
+                    (
+                        Position(
+                            position.x,
+                            position.y,
+                        )
+                        for position in state.recent_positions
+                    ),
                     maxlen=config.population.recent_memory_size,
                 ),
                 alive=state.alive,
-                config=config,
             )
             for state in self.agents
         ]
 
         rng = random.Random()
-        rng.setstate(copy.deepcopy(self.rng_state))
+        rng.setstate(
+            copy.deepcopy(self.rng_state)
+        )
+
         clock = SimulationClock()
         clock.tick = self.tick
 

@@ -31,8 +31,8 @@ _INITIALIZATION_ALLOWED_PREFIXES = (
     "population.starting_energy",
     "population.starting_hunger",
     "population.starting_age",
-    "population.starting_vision_radius",
     "population.recent_memory_size",
+    "phenotype.",
 )
 
 _RUNTIME_ALLOWED_PREFIXES = (

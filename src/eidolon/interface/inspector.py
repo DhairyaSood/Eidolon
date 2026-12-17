@@ -97,11 +97,7 @@ class Inspector:
             y = self._metric(
                 surface,
                 "POPULATION",
-                str(
-                    self._population(
-                        simulation
-                    )
-                ),
+                str(self._population(simulation)),
                 x,
                 y,
             )
@@ -109,9 +105,7 @@ class Inspector:
             y = self._metric(
                 surface,
                 "FOOD",
-                self._food_status(
-                    simulation
-                ),
+                self._food_status(simulation),
                 x,
                 y,
             )
@@ -174,7 +168,81 @@ class Inspector:
             1,
         )
 
-        y += 22
+        y += 20
+
+        # --------------------------------------------------------------
+        # Identity
+        # --------------------------------------------------------------
+
+        y = self._section(
+            surface,
+            "IDENTITY",
+            x,
+            y,
+        )
+
+        identity = selected_agent.identity
+
+        y = self._metric(
+            surface,
+            "ID",
+            str(identity.agent_id),
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "BIRTH TICK",
+            f"{identity.birth_tick:,}",
+            x,
+            y,
+        )
+
+        y += 4
+
+        # --------------------------------------------------------------
+        # Phenotype
+        # --------------------------------------------------------------
+
+        y = self._section(
+            surface,
+            "PHENOTYPE",
+            x,
+            y,
+        )
+
+        phenotype = selected_agent.phenotype
+
+        y = self._metric(
+            surface,
+            "VISION",
+            str(phenotype.vision_radius),
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "METABOLISM",
+            f"{phenotype.metabolic_rate:0.2f}",
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "FEEDING",
+            f"{phenotype.feeding_efficiency:0.2f}",
+            x,
+            y,
+        )
+
+        y += 4
+
+        # --------------------------------------------------------------
+        # State
+        # --------------------------------------------------------------
 
         y = self._section(
             surface,
@@ -183,10 +251,20 @@ class Inspector:
             y,
         )
 
+        energy_ratio = (
+            selected_agent.energy
+            / self._maximum_energy(simulation)
+        )
+
+        hunger_ratio = (
+            selected_agent.hunger
+            / self._maximum_hunger(simulation)
+        )
+
         y = self._bar_metric(
             surface,
             "ENERGY",
-            selected_agent.energy / 100.0,
+            energy_ratio,
             f"{selected_agent.energy:0.1f}",
             x,
             y,
@@ -196,7 +274,7 @@ class Inspector:
         y = self._bar_metric(
             surface,
             "HUNGER",
-            selected_agent.hunger / 100.0,
+            hunger_ratio,
             f"{selected_agent.hunger:0.1f}",
             x,
             y,
@@ -211,7 +289,11 @@ class Inspector:
             y,
         )
 
-        y += 12
+        y += 4
+
+        # --------------------------------------------------------------
+        # Location
+        # --------------------------------------------------------------
 
         y = self._section(
             surface,
@@ -231,15 +313,11 @@ class Inspector:
             y,
         )
 
-        y = self._metric(
-            surface,
-            "VISION",
-            str(selected_agent.vision_radius),
-            x,
-            y,
-        )
+        # --------------------------------------------------------------
+        # Recent movement
+        # --------------------------------------------------------------
 
-        y += 12
+        y += 4
 
         y = self._section(
             surface,
@@ -263,8 +341,23 @@ class Inspector:
                 font_kind="ui",
             )
         else:
+            available_height = max(
+                0,
+                rect.bottom
+                - y
+                - 60,
+            )
+
+            max_rows = max(
+                1,
+                min(
+                    5,
+                    available_height // 23,
+                ),
+            )
+
             for index, position in enumerate(
-                positions[-5:],
+                positions[-max_rows:],
                 start=1,
             ):
                 self._text(
@@ -303,11 +396,11 @@ class Inspector:
 
     def _section(
         self,
-        surface,
-        text,
-        x,
-        y,
-    ):
+        surface: pygame.Surface,
+        text: str,
+        x: int,
+        y: int,
+    ) -> int:
         self._text(
             surface,
             text,
@@ -323,12 +416,12 @@ class Inspector:
 
     def _metric(
         self,
-        surface,
-        label,
-        value,
-        x,
-        y,
-    ):
+        surface: pygame.Surface,
+        label: str,
+        value: str,
+        x: int,
+        y: int,
+    ) -> int:
         self._text(
             surface,
             label,
@@ -354,14 +447,14 @@ class Inspector:
 
     def _bar_metric(
         self,
-        surface,
-        label,
-        ratio,
-        value,
-        x,
-        y,
-        color,
-    ):
+        surface: pygame.Surface,
+        label: str,
+        ratio: float,
+        value: str,
+        x: int,
+        y: int,
+        color: tuple[int, int, int],
+    ) -> int:
         ratio = max(
             0.0,
             min(
@@ -437,9 +530,9 @@ class Inspector:
 
     def _footer(
         self,
-        surface,
-        rect,
-    ):
+        surface: pygame.Surface,
+        rect: pygame.Rect,
+    ) -> None:
         y = rect.bottom - 48
 
         x = rect.x + 20
@@ -476,17 +569,17 @@ class Inspector:
 
     def _text(
         self,
-        surface,
-        text,
-        x,
-        y,
+        surface: pygame.Surface,
+        text: str,
+        x: int,
+        y: int,
         *,
-        size,
-        color,
-        font_kind,
-        right_aligned=False,
-        bold=False,
-    ):
+        size: int,
+        color: tuple[int, int, int],
+        font_kind: str,
+        right_aligned: bool = False,
+        bold: bool = False,
+    ) -> None:
         if font_kind == "mono":
             font = self.fonts.mono(
                 size,
@@ -519,7 +612,7 @@ class Inspector:
         )
 
     @staticmethod
-    def _population(simulation):
+    def _population(simulation) -> int:
         return sum(
             1
             for agent in simulation.agents
@@ -527,7 +620,7 @@ class Inspector:
         )
 
     @staticmethod
-    def _food_status(simulation):
+    def _food_status(simulation) -> str:
         total = 0.0
         capacity = 0.0
 
@@ -546,4 +639,24 @@ class Inspector:
         if capacity <= 0:
             return "N/A"
 
-        return f"{total / capacity * 100:0.1f}%"
+        return (
+            f"{total / capacity * 100:0.1f}%"
+        )
+
+    @staticmethod
+    def _maximum_energy(simulation) -> float:
+        maximum = simulation.config.needs.maximum_energy
+
+        return max(
+            1.0,
+            float(maximum),
+        )
+
+    @staticmethod
+    def _maximum_hunger(simulation) -> float:
+        maximum = simulation.config.needs.maximum_hunger
+
+        return max(
+            1.0,
+            float(maximum),
+        )

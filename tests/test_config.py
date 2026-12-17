@@ -5,6 +5,7 @@ from eidolon.config import (
     BiomeConfig,
     EidolonConfig,
     NoiseConfig,
+    PhenotypeConfig,
     RunConfig,
     WorldConfig,
 )
@@ -73,6 +74,18 @@ def test_invalid_spawn_probability_is_rejected() -> None:
     with pytest.raises(
         ValueError,
         match="initial_agent_spawn_probability",
+    ):
+        config.validate()
+
+
+def test_non_integer_phenotype_vision_radius_is_rejected() -> None:
+    config = EidolonConfig(
+        phenotype=PhenotypeConfig(vision_radius=1.5)
+    )
+
+    with pytest.raises(
+        TypeError,
+        match="phenotype.vision_radius must be an integer",
     ):
         config.validate()
 
