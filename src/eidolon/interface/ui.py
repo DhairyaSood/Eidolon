@@ -8,9 +8,10 @@ from eidolon.rendering.theme import Fonts, Theme
 class UI:
     """Responsive desktop layout and shared text primitives."""
 
-    TOP_BAR_HEIGHT = 78
-    TIMELINE_HEIGHT = 92
-    CONTROLS_HEIGHT = 64
+    TOP_BAR_HEIGHT = 64
+    LAYER_BAR_HEIGHT = 40
+    TIMELINE_HEIGHT = 76
+    CONTROLS_HEIGHT = 56
 
     MIN_INSPECTOR_WIDTH = 320
     MAX_INSPECTOR_WIDTH = 380
@@ -98,6 +99,19 @@ class UI:
             + outer
         )
 
+        layers = pygame.Rect(
+            outer,
+            workspace_top,
+            width - outer * 2,
+            self.LAYER_BAR_HEIGHT,
+        )
+
+        world_top = (
+            workspace_top
+            + self.LAYER_BAR_HEIGHT
+            + 8
+        )
+
         workspace_bottom = (
             timeline_y
             - outer
@@ -106,7 +120,7 @@ class UI:
         workspace_height = max(
             200,
             workspace_bottom
-            - workspace_top,
+            - world_top,
         )
 
         inspector_width = min(
@@ -129,20 +143,21 @@ class UI:
 
         self.rects = {
             "top": top,
+            "layers": layers,
             "timeline": timeline,
             "controls": controls,
         }
 
         self.world_rect = pygame.Rect(
             outer,
-            workspace_top,
+            world_top,
             world_width,
             workspace_height,
         )
 
         self.inspector_rect = pygame.Rect(
             self.world_rect.right + gap,
-            workspace_top,
+            world_top,
             inspector_width,
             workspace_height,
         )

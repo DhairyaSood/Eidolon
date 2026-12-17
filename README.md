@@ -32,6 +32,9 @@ Implemented systems currently include:
 - Basic autonomous agent movement and wandering
 - Basic perception and food-target selection
 - Basic hunger, energy, and aging
+- Sexual reproduction with inherited and mutated traits
+- A gradual reproductive drive and low-probability conception
+- Probabilistic infant, random, old-age, and starvation mortality
 - Deterministic headless simulation testing
 - Multi-seed generation testing
 - Resource-pressure testing
@@ -505,11 +508,44 @@ Run the current application:
 
     python src/eidolon/main.py
 
-The default launch uses a 56x56 world and a 0.4 agent spawn probability, with no
-initial population cap. At the default seed this generates around 1,000 agents;
-the exact count varies with the seed and food distribution. There is no
-population ceiling. An agent at zero energy has a 0.05 starvation-death chance
-per tick. World and population settings are in `src/eidolon/config.py`.
+The default launch uses a 56x56 world, a 0.02 agent spawn probability, and no
+initial population limit. There is no hard population ceiling. Mortality
+includes a 0.05 starvation-death chance at zero energy, a low background risk,
+an infant risk through age 50, and an old-age risk beginning at age 800.
+Reproductive drive builds for mature, healthy agents; conception remains
+probabilistic and requires an adjacent eligible partner. Values are configured
+in `src/eidolon/config.py`.
+
+### Reading the simulator
+
+The top bar carries run-level values: seed, tick, living population, and total
+births. The active speed remains visible in the controls. With no agent
+selected, the field record shows demographic averages, mean environmental
+conditions, biome coverage, and food availability and growth. Selecting an
+agent reveals its ancestry, phenotype, needs, reproductive state, recent path,
+and the environment and food at its current tile. Scroll the field record with
+the mouse wheel when its contents extend beyond the panel.
+
+The `ASCII` control or `A` key switches the map to a glyph atlas: `~` water,
+`.` grass, `T` forest, `:` desert, `^` tundra, `*` flora, `@` agents, `&`
+multiple agents in one sample, `+` food, `!` low-energy agents, `h` hungry
+agents, `R` mate-ready agents, `j` juveniles, and `X` the selected agent. The
+`ASCII` button or `A` key toggles back to the previous map layer, and the
+button label changes to `Map` while ASCII is active. The map samples nearby
+tiles when zoomed out so the glyphs remain legible. `0` restores the biome map;
+`E`, `T`, `M`, and `R` show
+elevation, temperature, moisture, and food. `L` cycles through map layers.
+
+The `Show` checkboxes on the map independently toggle terrain, resources,
+agents, low-energy agents, hungry agents, reproduction-ready agents, and
+juveniles. The status checkboxes highlight those agent groups, or show only
+those groups when the general agent layer is off. The manual `Birth pass`
+pauses the run and reports adjacent pairs checked, births, and mutations in
+the top bar.
+
+Drag the timeline to seek through recent history. The mouse wheel zooms the
+world map; `Space` pauses or resumes, `1`/`2`/`3` select speed, and `F` follows
+the selected agent.
 
 Run a generation test:
 
@@ -600,10 +636,13 @@ Important limitations of the current implementation include:
 - Agents have a very simple needs model.
 - Agent food consumption is currently primitive.
 - There are no animal populations or ecological food chains yet.
-- There is no reproduction or inheritance.
+- Agents do not actively seek mates; reproduction occurs when eligible agents
+  meet.
+- There is no disease system yet.
 - There are no social systems.
 - There is no economy, trade, culture, government, warfare, or civilization system.
-- Save/load and replay infrastructure have not been implemented.
+- Persistent save/load is not implemented. The interactive timeline can replay
+  the most recent 400 ticks.
 
 These limitations are intentional. The project is being built from lower-level systems upward rather than implementing civilizations first.
 

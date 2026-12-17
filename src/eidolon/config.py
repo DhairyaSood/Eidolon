@@ -27,7 +27,7 @@ def _is_finite_number(value: object) -> bool:
 
 @dataclass
 class RunConfig:
-    seed: int = 1078
+    seed: int = 104
     render_fps: int = 60
     base_simulation_ticks_per_second: float = 5.0
     simulation_speed_presets: tuple[int, ...] = (1, 10, 100)
@@ -35,8 +35,8 @@ class RunConfig:
 
 @dataclass
 class WorldConfig:
-    width: int = 56
-    height: int = 56
+    width: int = 100
+    height: int = 50
 
 
 @dataclass(frozen=True)
@@ -201,7 +201,7 @@ class VegetationConfig:
 class PopulationConfig:
     """Population-level initialization settings."""
 
-    initial_agent_spawn_probability: float = 0.4
+    initial_agent_spawn_probability: float = 0.07
     initial_population_limit: int | None = None
     starting_energy: float = 100.0
     starting_hunger: float = 0.0
@@ -311,6 +311,52 @@ class NeedsConfig:
 
 
 @dataclass
+class MortalityConfig:
+    """Stochastic mortality risks outside starvation."""
+
+    random_death_probability: float = 0.00005
+    newborn_mortality_probability: float = 0.001
+    newborn_mortality_age: int = 50
+    old_age_start: int = 800
+    old_age_death_probability: float = 0.001
+
+    def validate(self) -> None:
+        for name, probability in (
+            ("random_death_probability", self.random_death_probability),
+            (
+                "newborn_mortality_probability",
+                self.newborn_mortality_probability,
+            ),
+            ("old_age_death_probability", self.old_age_death_probability),
+        ):
+            if (
+                not _is_finite_number(probability)
+                or not 0.0 <= probability <= 1.0
+            ):
+                raise ValueError(
+                    f"mortality.{name} must be in [0, 1]."
+                )
+
+        for name, age in (
+            ("newborn_mortality_age", self.newborn_mortality_age),
+            ("old_age_start", self.old_age_start),
+        ):
+            if (
+                isinstance(age, bool)
+                or not isinstance(age, int)
+                or age < 0
+            ):
+                raise ValueError(
+                    f"mortality.{name} must be a non-negative integer."
+                )
+
+        if self.old_age_start <= self.newborn_mortality_age:
+            raise ValueError(
+                "mortality.old_age_start must be after newborn_mortality_age."
+            )
+
+
+@dataclass
 class ReproductionConfig:
     """Global rules for sexual reproduction and newborn state."""
 
@@ -321,6 +367,9 @@ class ReproductionConfig:
     cooldown_ticks: int = 120
     newborn_energy: float = 30.0
     newborn_hunger: float = 0.0
+    drive_increase_per_tick: float = 0.0075
+    minimum_drive_to_mate: float = 0.8
+    conception_probability: float = 0.005
 
 
 @dataclass
@@ -350,6 +399,9 @@ class EidolonConfig:
     )
     needs: NeedsConfig = field(
         default_factory=NeedsConfig
+    )
+    mortality: MortalityConfig = field(
+        default_factory=MortalityConfig
     )
     reproduction: ReproductionConfig = field(
         default_factory=ReproductionConfig
@@ -482,6 +534,8 @@ class EidolonConfig:
                 "needs.starvation_death_probability must be in [0, 1]."
             )
 
+        self.mortality.validate()
+
         if self.needs.maximum_energy <= 0:
             raise ValueError(
                 "needs.maximum_energy must be greater than zero."
@@ -591,6 +645,19 @@ class EidolonConfig:
             raise ValueError(
                 "reproduction.newborn_hunger must be within needs.maximum_hunger."
             )
+
+        for name, value in (
+            ("drive_increase_per_tick", reproduction.drive_increase_per_tick),
+            ("minimum_drive_to_mate", reproduction.minimum_drive_to_mate),
+            ("conception_probability", reproduction.conception_probability),
+        ):
+            if (
+                not _is_finite_number(value)
+                or not 0.0 <= value <= 1.0
+            ):
+                raise ValueError(
+                    f"reproduction.{name} must be in [0, 1]."
+                )
 
         if (
             self.population.starting_energy

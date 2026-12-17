@@ -22,6 +22,12 @@ def _starved_simulation(
             CONFIG.needs,
             starvation_death_probability=death_probability,
         ),
+        mortality=replace(
+            CONFIG.mortality,
+            random_death_probability=0.0,
+            newborn_mortality_probability=0.0,
+            old_age_death_probability=0.0,
+        ),
     )
     agent = AgentFactory.create(
         identity=AgentIdentity(agent_id=1),

@@ -1,10 +1,46 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
+
 import pygame
 
+from eidolon.agents.reproduction import is_reproduction_eligible
 from eidolon.rendering.camera import Camera
 from eidolon.rendering.theme import Theme
+
+
+LOW_ENERGY = "low_energy"
+HUNGRY = "hungry"
+MATE_READY = "mate_ready"
+JUVENILE = "juvenile"
+
+
+def classify_agent_statuses(simulation) -> dict[int, frozenset[str]]:
+    config = simulation.config
+    statuses: dict[int, frozenset[str]] = {}
+    for agent in simulation.agents:
+        if not agent.alive:
+            continue
+
+        agent_statuses = set()
+        if agent.energy <= config.needs.maximum_energy * 0.25:
+            agent_statuses.add(LOW_ENERGY)
+        if agent.hunger >= config.needs.maximum_hunger * 0.75:
+            agent_statuses.add(HUNGRY)
+        if is_reproduction_eligible(
+            agent,
+            tick=simulation.clock.tick,
+            config=config,
+        ):
+            agent_statuses.add(MATE_READY)
+        if (
+            agent.age is not None
+            and agent.age < config.reproduction.maturity_age
+        ):
+            agent_statuses.add(JUVENILE)
+        statuses[agent.id] = frozenset(agent_statuses)
+    return statuses
 
 
 class AgentRenderer:
@@ -13,9 +49,33 @@ class AgentRenderer:
     def __init__(self, theme: Theme) -> None:
         self.theme = theme
 
-    def render(self, surface: pygame.Surface, simulation, camera: Camera, viewport: pygame.Rect, selected_id: int | None) -> None:
-        agents = [agent for agent in simulation.agents if agent.alive]
-        for agent in agents:
+    def render(
+        self,
+        surface: pygame.Surface,
+        simulation,
+        camera: Camera,
+        viewport: pygame.Rect,
+        selected_id: int | None,
+        *,
+        agent_statuses: Mapping[int, frozenset[str]] | None = None,
+        show_agents: bool = True,
+        highlighted_statuses: frozenset[str] = frozenset(),
+    ) -> None:
+        agent_statuses = agent_statuses or {}
+        status_colors = {
+            LOW_ENERGY: self.theme.danger,
+            HUNGRY: self.theme.warning,
+            MATE_READY: self.theme.info,
+            JUVENILE: self.theme.accent,
+        }
+        for agent in simulation.agents:
+            if not agent.alive:
+                continue
+            statuses = agent_statuses.get(agent.id, frozenset())
+            visible_statuses = statuses & highlighted_statuses
+            if not show_agents and not visible_statuses:
+                continue
+
             sx, sy = camera.world_to_screen(agent.position.x + 0.5, agent.position.y + 0.5, viewport)
             if not viewport.inflate(20, 20).collidepoint(sx, sy):
                 continue
@@ -26,28 +86,27 @@ class AgentRenderer:
                 if agent.phenotype is not None
                 else "female"
             )
-            age = agent.age if agent.age is not None else 0
-            if age <= 20:
-                newborn_radius = radius + 4 + min(5, age)
-                pygame.draw.circle(
-                    surface,
-                    self.theme.accent,
-                    (sx, sy),
-                    newborn_radius,
-                    1,
-                )
-            if is_selected:
-                self._draw_selection_ring(surface, (sx, sy), radius)
-                self._draw_vision(surface, agent, camera, viewport)
-            energy_ratio = max(0.0, min(1.0, agent.energy / 100.0))
-            hunger_ratio = max(0.0, min(1.0, agent.hunger / 100.0))
             color = (
                 self.theme.accent
                 if sex == "female"
                 else self.theme.info
             )
-            if energy_ratio <= 0.25 or hunger_ratio >= 0.75:
-                color = self._agent_color(energy_ratio, hunger_ratio)
+            for index, status in enumerate(
+                (LOW_ENERGY, HUNGRY, MATE_READY, JUVENILE)
+            ):
+                if status in visible_statuses:
+                    pygame.draw.circle(
+                        surface,
+                        status_colors[status],
+                        (sx, sy),
+                        radius + 3 + index * 3,
+                        1,
+                    )
+
+            if is_selected:
+                self._draw_selection_ring(surface, (sx, sy), radius)
+                self._draw_vision(surface, agent, camera, viewport)
+
             pygame.draw.circle(surface, (6, 9, 12), (sx, sy), radius + 2)
             pygame.draw.circle(surface, color, (sx, sy), radius)
             if camera.zoom >= 3.0:
@@ -66,14 +125,6 @@ class AgentRenderer:
         pygame.draw.circle(overlay, (*self.theme.info, 18), (cx - viewport.left, cy - viewport.top), int(radius))
         pygame.draw.circle(overlay, (*self.theme.info, 110), (cx - viewport.left, cy - viewport.top), int(radius), 1)
         surface.blit(overlay, viewport.topleft)
-
-    def _agent_color(self, energy: float, hunger: float) -> tuple[int, int, int]:
-        if hunger >= 0.75:
-            return self.theme.warning
-        if energy <= 0.25:
-            return self.theme.danger
-        # Interpolate from cool information blue to neutral green as health rises.
-        return tuple(round(self.theme.info[i] * (1.0 - energy) + self.theme.accent[i] * energy) for i in range(3))
 
     @staticmethod
     def nearest_agent(simulation, world_x: float, world_y: float, max_distance: float = 0.75):

@@ -1,11 +1,19 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Mapping
 
 import pygame
 
+from eidolon.agents.agent import Agent
+from eidolon.rendering.agent_renderer import (
+    HUNGRY,
+    JUVENILE,
+    LOW_ENERGY,
+    MATE_READY,
+)
 from eidolon.rendering.camera import Camera
-from eidolon.rendering.theme import Theme
+from eidolon.rendering.theme import Fonts, Theme
 from eidolon.world.biome import Biome
 from eidolon.world.position import Position
 from eidolon.world.world import World
@@ -14,19 +22,41 @@ from eidolon.world.world import World
 class WorldRenderer:
     """Asset-free world visualization focused on spatial readability."""
 
+    _ASCII_GLYPHS = {
+        Biome.WATER: "~",
+        Biome.GRASS: ".",
+        Biome.FOREST: "T",
+        Biome.DESERT: ":",
+        Biome.TUNDRA: "^",
+    }
+
+    _ASCII_COLORS = {
+        Biome.WATER: (123, 170, 183),
+        Biome.GRASS: (177, 199, 139),
+        Biome.FOREST: (139, 173, 135),
+        Biome.DESERT: (203, 174, 123),
+        Biome.TUNDRA: (174, 188, 184),
+    }
+
     _BIOME_BASES = {
-        Biome.WATER: (29, 61, 79),
-        Biome.GRASS: (49, 72, 56),
-        Biome.FOREST: (36, 59, 48),
-        Biome.DESERT: (86, 73, 48),
-        Biome.TUNDRA: (76, 88, 94),
+        Biome.WATER: (37, 74, 96),
+        Biome.GRASS: (82, 106, 65),
+        Biome.FOREST: (40, 77, 58),
+        Biome.DESERT: (130, 98, 57),
+        Biome.TUNDRA: (94, 111, 125),
     }
 
     def __init__(
         self,
         theme: Theme,
+        fonts: Fonts,
     ) -> None:
         self.theme = theme
+        self.fonts = fonts
+        self._ascii_glyphs: dict[
+            tuple[str, tuple[int, int, int], int],
+            pygame.Surface,
+        ] = {}
 
     def render(
         self,
@@ -35,12 +65,41 @@ class WorldRenderer:
         camera: Camera,
         viewport: pygame.Rect,
         mode: str = "NORMAL",
+        agents: Iterable[Agent] = (),
+        selected_agent_id: int | None = None,
+        *,
+        show_terrain: bool = True,
+        show_resources: bool = True,
+        agent_statuses: Mapping[int, frozenset[str]] | None = None,
+        highlighted_statuses: frozenset[str] = frozenset(),
     ) -> None:
         visible = self._visible_bounds(
             world,
             camera,
             viewport,
         )
+
+        if mode == "ASCII":
+            pygame.draw.rect(
+                surface,
+                self.theme.terrain_dark,
+                viewport,
+            )
+            self._draw_ascii_map(
+                surface,
+                world,
+                camera,
+                viewport,
+                visible,
+                agents,
+                selected_agent_id,
+                show_terrain,
+                show_resources,
+                agent_statuses or {},
+                highlighted_statuses,
+            )
+            self._draw_frame(surface, viewport)
+            return
 
         pygame.draw.rect(
             surface,
@@ -72,9 +131,15 @@ class WorldRenderer:
                     viewport
                 )
 
-                color = self._tile_color(
-                    tile,
-                    mode,
+                tile_mode = (
+                    "NORMAL"
+                    if mode == "FOOD" and not show_resources
+                    else mode
+                )
+                color = (
+                    self._tile_color(tile, tile_mode)
+                    if show_terrain or tile_mode == "FOOD"
+                    else self.theme.terrain_dark
                 )
 
                 pygame.draw.rect(
@@ -104,27 +169,143 @@ class WorldRenderer:
                         1,
                     )
 
-                self._draw_tile_detail(
-                    surface,
-                    rect,
-                    tile,
-                    mode,
-                    camera.zoom,
-                )
+                if show_terrain or show_resources:
+                    self._draw_tile_detail(
+                        surface,
+                        rect,
+                        tile,
+                        tile_mode,
+                        camera.zoom,
+                        show_terrain=show_terrain,
+                        show_resources=show_resources,
+                    )
 
-        self._draw_contours(
-            surface,
-            world,
-            camera,
-            viewport,
-            visible,
-            mode,
-        )
+        if show_terrain:
+            self._draw_contours(
+                surface,
+                world,
+                camera,
+                viewport,
+                visible,
+                mode,
+            )
 
         self._draw_frame(
             surface,
             viewport,
         )
+
+    def _draw_ascii_map(
+        self,
+        surface: pygame.Surface,
+        world: World,
+        camera: Camera,
+        viewport: pygame.Rect,
+        visible: tuple[int, int, int, int],
+        agents: Iterable[Agent],
+        selected_agent_id: int | None,
+        show_terrain: bool,
+        show_resources: bool,
+        agent_statuses: Mapping[int, frozenset[str]],
+        highlighted_statuses: frozenset[str],
+    ) -> None:
+        font_size = max(
+            10,
+            min(20, round(camera.zoom * 0.55)),
+        )
+        sample_step = max(
+            1,
+            math.ceil(font_size * 1.35 / camera.zoom),
+        )
+        agents_by_cell: dict[tuple[int, int], list[Agent]] = {}
+
+        for agent in agents:
+            if not agent.alive:
+                continue
+            cell = (
+                agent.position.x // sample_step * sample_step,
+                agent.position.y // sample_step * sample_step,
+            )
+            agents_by_cell.setdefault(cell, []).append(agent)
+
+        first_x = max(0, visible[0] // sample_step * sample_step)
+        first_y = max(0, visible[1] // sample_step * sample_step)
+        font = self.fonts.mono(font_size, bold=True)
+
+        for y in range(first_y, visible[3] + 1, sample_step):
+            for x in range(first_x, visible[2] + 1, sample_step):
+                if x >= world.width or y >= world.height:
+                    continue
+
+                tile = world.tiles[y][x]
+                cell_agents = agents_by_cell.get((x, y), [])
+                if cell_agents:
+                    selected = any(
+                        agent.id == selected_agent_id
+                        for agent in cell_agents
+                    )
+                    cell_statuses = set().union(
+                        *(
+                            agent_statuses.get(agent.id, frozenset())
+                            & highlighted_statuses
+                            for agent in cell_agents
+                        )
+                    )
+                    if selected:
+                        glyph, color = "X", self.theme.text
+                    elif LOW_ENERGY in cell_statuses:
+                        glyph, color = "!", self.theme.warning
+                    elif HUNGRY in cell_statuses:
+                        glyph, color = "h", self.theme.warning
+                    elif MATE_READY in cell_statuses:
+                        glyph, color = "R", self.theme.info
+                    elif JUVENILE in cell_statuses:
+                        glyph, color = "j", self.theme.accent
+                    else:
+                        glyph = "&" if len(cell_agents) > 1 else "@"
+                        color = self.theme.accent
+                elif show_resources and tile.food > 0:
+                    glyph, color = "+", self.theme.warning
+                elif show_terrain:
+                    glyph = (
+                        "*"
+                        if tile.flora is not None
+                        else self._ASCII_GLYPHS.get(
+                            tile.biome,
+                            " ",
+                        )
+                    )
+                    color = self._ASCII_COLORS.get(
+                        tile.biome,
+                        self.theme.text_muted,
+                    )
+                else:
+                    glyph, color = " ", self.theme.text_muted
+
+                cache_key = (glyph, color, font_size)
+                rendered = self._ascii_glyphs.get(cache_key)
+                if rendered is None:
+                    rendered = font.render(glyph, True, color)
+                    self._ascii_glyphs[cache_key] = rendered
+
+                world_x = min(
+                    world.width - 0.5,
+                    x + sample_step / 2,
+                )
+                world_y = min(
+                    world.height - 0.5,
+                    y + sample_step / 2,
+                )
+                center = camera.world_to_screen(
+                    world_x,
+                    world_y,
+                    viewport,
+                )
+                if viewport.collidepoint(center):
+                    surface.blit(
+                        rendered,
+                        rendered.get_rect(center=center),
+                    )
 
     def _tile_color(
         self,
@@ -242,7 +423,24 @@ class WorldRenderer:
         tile,
         mode: str,
         zoom: float,
+        *,
+        show_terrain: bool,
+        show_resources: bool,
     ) -> None:
+        if (
+            show_resources
+            and mode != "FOOD"
+            and tile.food_capacity > 0
+            and tile.food > 0
+            and (zoom < 8.0 or mode != "NORMAL")
+        ):
+            pygame.draw.circle(
+                surface,
+                self.theme.warning,
+                rect.center,
+                max(1, min(3, round(zoom * 0.12))),
+            )
+
         if (
             rect.width < 10
             or rect.height < 10
@@ -256,7 +454,7 @@ class WorldRenderer:
         )
 
         if mode == "NORMAL":
-            if tile.flora is not None:
+            if show_terrain and tile.flora is not None:
                 stem = max(
                     1,
                     size // 16,
@@ -315,7 +513,8 @@ class WorldRenderer:
                 )
 
             if (
-                tile.food_capacity > 0
+                show_resources
+                and tile.food_capacity > 0
                 and tile.food > 0
             ):
                 ratio = self._clamp(
@@ -343,7 +542,7 @@ class WorldRenderer:
                     ),
                 )
 
-        elif mode == "FOOD":
+        elif mode == "FOOD" and show_resources:
             if tile.food_capacity > 0:
                 ratio = self._clamp(
                     tile.food
@@ -497,26 +696,10 @@ class WorldRenderer:
     ) -> None:
         pygame.draw.rect(
             surface,
-            self.theme.border_strong,
+            self.theme.border,
             viewport,
             1,
         )
-
-        inner = viewport.inflate(
-            -4,
-            -4,
-        )
-
-        if (
-            inner.width > 0
-            and inner.height > 0
-        ):
-            pygame.draw.rect(
-                surface,
-                self.theme.border,
-                inner,
-                1,
-            )
 
     def _grid_color(
         self,

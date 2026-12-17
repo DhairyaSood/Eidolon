@@ -28,6 +28,7 @@ def _adjacent_agents(config):
         energy=100.0,
         hunger=0.0,
         age=200,
+        reproductive_drive=1.0,
     )
     male = AgentFactory.create(
         identity=AgentIdentity(agent_id=2),
@@ -42,6 +43,7 @@ def _adjacent_agents(config):
         energy=100.0,
         hunger=0.0,
         age=200,
+        reproductive_drive=1.0,
     )
     return female, male
 
@@ -52,6 +54,7 @@ def test_reproduction_runs_after_agent_updates_and_newborn_skips_tick() -> None:
         reproduction=replace(
             CONFIG.reproduction,
             maturity_age=0,
+            conception_probability=1.0,
         ),
     )
     female, male = _adjacent_agents(config)
@@ -84,6 +87,7 @@ def test_manual_birth_pass_updates_lifecycle_and_appends_child() -> None:
         reproduction=replace(
             CONFIG.reproduction,
             maturity_age=0,
+            conception_probability=1.0,
         ),
     )
     female, male = _adjacent_agents(config)

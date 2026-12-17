@@ -47,20 +47,20 @@ class Controls:
 
         self.rects.clear()
 
-        x = rect.x + 18
-        button_y = rect.centery - 15
+        x = rect.x + 20
+        button_y = rect.centery - 14
 
         self._button(
             surface,
-            "PLAY" if paused else "PAUSE",
+            "Play" if paused else "Pause",
             x,
             button_y,
-            96,
+            82,
             key="toggle",
             active=not paused,
         )
 
-        x += 106
+        x += 90
 
         for speed_value in (
             CONFIG.run.simulation_speed_presets
@@ -70,96 +70,113 @@ class Controls:
                 f"{speed_value}×",
                 x,
                 button_y,
-                62,
+                52,
                 key=f"speed:{speed_value}",
                 active=speed == speed_value,
             )
 
-            x += 70
+            x += 58
 
-        x += 8
+        x += 4
 
         self._button(
             surface,
-            "STEP",
+            "Step",
             x,
             button_y,
-            74,
+            54,
             key="step",
         )
 
-        x += 84
+        x += 60
 
         self._button(
             surface,
-            "FIT",
+            "Fit",
             x,
             button_y,
-            62,
+            48,
             key="fit",
+        )
+
+        x += 54
+
+        self._button(
+            surface,
+            "Center",
+            x,
+            button_y,
+            66,
+            key="center",
         )
 
         x += 72
 
         self._button(
             surface,
-            "CENTER",
+            "Birth pass",
             x,
             button_y,
             84,
-            key="center",
-        )
-
-        x += 94
-
-        self._button(
-            surface,
-            "BIRTH PASS",
-            x,
-            button_y,
-            104,
             key="birth-pass",
         )
 
-        x += 114
+        x += 90
 
         self._button(
             surface,
-            "ZOOM -",
+            "Map" if view_mode == "ASCII" else "ASCII",
             x,
             button_y,
-            68,
+            58,
+            key="ascii",
+            active=view_mode == "ASCII",
+        )
+
+        x += 64
+
+        self._button(
+            surface,
+            "-",
+            x,
+            button_y,
+            30,
             key="zoom-out",
         )
 
-        x += 76
+        x += 36
 
         self._button(
             surface,
-            "ZOOM +",
+            "+",
             x,
             button_y,
-            68,
+            30,
             key="zoom-in",
         )
 
         right = rect.right - 20
+        view_label = (
+            "ASCII"
+            if view_mode == "ASCII"
+            else view_mode.title()
+        )
 
         self._text(
             surface,
-            f"VIEW  {view_mode}",
+            f"View  {view_label}",
             right,
-            rect.y + 10,
-            size=11,
+            rect.y + 8,
+            size=12,
             color=self.theme.text_secondary,
             right_aligned=True,
         )
 
         self._text(
             surface,
-            f"ZOOM  {zoom:0.2f}×",
+            f"Zoom  {zoom:0.1f}×",
             right,
-            rect.y + 32,
+            rect.y + 30,
             size=11,
             color=self.theme.text_muted,
             right_aligned=True,
@@ -191,22 +208,13 @@ class Controls:
             x,
             y,
             width,
-            32,
+            28,
         )
 
         self.rects[key] = button_rect
 
-        fill = (
-            (24, 40, 33)
-            if active
-            else self.theme.panel_raised
-        )
-
-        border = (
-            self.theme.accent
-            if active
-            else self.theme.border
-        )
+        fill = self.theme.panel_hover if active else self.theme.panel_raised
+        border = self.theme.border_strong if active else self.theme.border
 
         text_color = (
             self.theme.accent
@@ -218,7 +226,7 @@ class Controls:
             surface,
             fill,
             button_rect,
-            border_radius=5,
+            border_radius=4,
         )
 
         pygame.draw.rect(
@@ -226,11 +234,20 @@ class Controls:
             border,
             button_rect,
             1,
-            border_radius=5,
+            border_radius=4,
         )
 
+        if active:
+            pygame.draw.line(
+                surface,
+                self.theme.accent,
+                (button_rect.x + 5, button_rect.y + 6),
+                (button_rect.x + 5, button_rect.bottom - 6),
+                2,
+            )
+
         rendered = self.fonts.ui(
-            11,
+            12,
             bold=active,
         ).render(
             text,
@@ -241,7 +258,7 @@ class Controls:
         surface.blit(
             rendered,
             rendered.get_rect(
-                center=button_rect.center,
+                center=(button_rect.centerx + (2 if active else 0), button_rect.centery),
             ),
         )
 

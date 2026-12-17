@@ -5,7 +5,14 @@ import os
 
 import pygame
 
-from eidolon.rendering.agent_renderer import AgentRenderer
+from eidolon.rendering.agent_renderer import (
+    HUNGRY,
+    JUVENILE,
+    LOW_ENERGY,
+    MATE_READY,
+    AgentRenderer,
+    classify_agent_statuses,
+)
 from eidolon.rendering.camera import Camera
 from eidolon.rendering.overlays import OverlayRenderer
 from eidolon.rendering.renderer import Renderer
@@ -16,6 +23,7 @@ from eidolon.interface.controls import Controls
 from eidolon.interface.inspector import Inspector
 from eidolon.interface.timeline import Timeline
 from eidolon.interface.ui import UI
+from eidolon.world.biome import Biome
 
 
 def _recent_birth_count(simulation) -> int:
@@ -28,6 +36,7 @@ def _recent_birth_count(simulation) -> int:
         for agent in simulation.agents
         if agent.alive
         and agent.identity is not None
+        and agent.identity.generation > 0
         and first_recent_tick
         <= agent.identity.birth_tick
         <= simulation.clock.tick
@@ -56,6 +65,15 @@ def _enable_windows_dpi_awareness() -> None:
 
 class PygameRenderer(Renderer):
     """Eidolon desktop visualization shell."""
+
+    VIEW_MODES = (
+        "NORMAL",
+        "ELEVATION",
+        "TEMPERATURE",
+        "MOISTURE",
+        "FOOD",
+        "ASCII",
+    )
 
     MIN_WIDTH = 1180
     MIN_HEIGHT = 700
@@ -109,7 +127,7 @@ class PygameRenderer(Renderer):
         )
 
         pygame.display.set_caption(
-            "Eidolon — World Observatory"
+            "Eidolon — Field Observatory"
         )
 
         self.clock = pygame.time.Clock()
@@ -127,6 +145,7 @@ class PygameRenderer(Renderer):
 
         self.world_renderer = WorldRenderer(
             self.theme,
+            self.fonts,
         )
 
         self.agent_renderer = AgentRenderer(
@@ -155,6 +174,10 @@ class PygameRenderer(Renderer):
         self._world = world
         self._last_simulation = None
         self.seed = seed
+        self._timeline_start_tick = 0
+        self._timeline_end_tick = 0
+        self._pending_timeline_seek: int | None = None
+        self._timeline_history_changed = False
 
         self.camera.fit_world(
             world,
@@ -167,6 +190,18 @@ class PygameRenderer(Renderer):
         self.paused = False
         self.speed = 1
         self.view_mode = "NORMAL"
+        self._view_mode_before_ascii = "NORMAL"
+        self.display_layers = {
+            "terrain": True,
+            "resources": True,
+            "agents": True,
+            LOW_ENERGY: False,
+            HUNGRY: False,
+            MATE_READY: False,
+            JUVENILE: False,
+        }
+        self.display_layer_rects: dict[str, pygame.Rect] = {}
+        self._last_birth_pass_feedback: str | None = None
 
         self.follow_selected = False
 
@@ -204,9 +239,21 @@ class PygameRenderer(Renderer):
     def render(
         self,
         simulation,
+        timeline_start_tick: int = 0,
+        timeline_end_tick: int | None = None,
     ) -> None:
         self._last_simulation = simulation
         self._world = simulation.world
+        self._timeline_start_tick = min(
+            timeline_start_tick,
+            simulation.clock.tick,
+        )
+        self._timeline_end_tick = max(
+            simulation.clock.tick,
+            timeline_end_tick
+            if timeline_end_tick is not None
+            else simulation.clock.tick,
+        )
 
         if self.follow_selected:
             self._maybe_follow_selected()
@@ -224,6 +271,10 @@ class PygameRenderer(Renderer):
             simulation
         )
 
+        self._render_display_layers(
+            self.ui.rects["layers"]
+        )
+
         self._render_world(
             simulation
         )
@@ -236,6 +287,8 @@ class PygameRenderer(Renderer):
             self.screen,
             self.ui.rects["timeline"],
             simulation.clock.tick,
+            self._timeline_start_tick,
+            self._timeline_end_tick,
         )
 
         self.controls.render(
@@ -277,10 +330,31 @@ class PygameRenderer(Renderer):
 
             return
 
+        if event.type == pygame.MOUSEWHEEL:
+            position = getattr(event, "pos", None)
+            if position is None:
+                position = pygame.mouse.get_pos()
+            if self.ui.inspector_rect.collidepoint(position):
+                self.inspector.scroll(event.y)
+            return
+
         if event.type == pygame.MOUSEBUTTONDOWN:
             self.last_mouse_pos = event.pos
 
             if event.button == 1:
+                if self._toggle_display_layer(event.pos):
+                    return
+
+                if self.timeline.begin_scrub(
+                    event.pos,
+                    self.ui.rects["timeline"],
+                    self._timeline_start_tick,
+                    self._timeline_end_tick,
+                ):
+                    self.paused = True
+                    self._pending_steps = 0
+                    return
+
                 command = (
                     self.controls.handle_mouse(
                         event.pos
@@ -330,6 +404,27 @@ class PygameRenderer(Renderer):
         elif event.type == pygame.MOUSEBUTTONUP:
             if event.button == 2:
                 self.dragging = False
+            elif event.button == 1 and self.timeline.is_scrubbing:
+                self.timeline.update_scrub(
+                    event.pos,
+                    self.ui.rects["timeline"],
+                    self._timeline_start_tick,
+                    self._timeline_end_tick,
+                )
+                self._pending_timeline_seek = (
+                    self.timeline.finish_scrub()
+                )
+
+        elif (
+            event.type == pygame.MOUSEMOTION
+            and self.timeline.is_scrubbing
+        ):
+            self.timeline.update_scrub(
+                event.pos,
+                self.ui.rects["timeline"],
+                self._timeline_start_tick,
+                self._timeline_end_tick,
+            )
 
         elif (
             event.type == pygame.MOUSEMOTION
@@ -420,6 +515,12 @@ class PygameRenderer(Renderer):
         elif key == pygame.K_r:
             self.view_mode = "FOOD"
 
+        elif key == pygame.K_a:
+            self._apply_control("ascii")
+
+        elif key == pygame.K_l:
+            self._apply_control("layer")
+
         elif key == pygame.K_c:
             self.camera.fit_world(
                 self._world,
@@ -485,7 +586,67 @@ class PygameRenderer(Renderer):
 
         elif command == "birth-pass":
             if self._last_simulation is not None:
-                self._last_simulation.run_reproduction_pass()
+                self.paused = True
+                result = self._last_simulation.run_reproduction_pass()
+                pair_word = "pair" if result.attempted_pairs == 1 else "pairs"
+                birth_word = (
+                    "birth"
+                    if result.successful_births == 1
+                    else "births"
+                )
+                mutation_word = (
+                    "mutation"
+                    if result.mutation_events == 1
+                    else "mutations"
+                )
+                self._last_birth_pass_feedback = (
+                    f"Last pass: {result.attempted_pairs} {pair_word}, "
+                    f"{result.successful_births} {birth_word}, "
+                    f"{result.mutation_events} {mutation_word}"
+                )
+                self._timeline_history_changed = True
+
+        elif command == "ascii":
+            if self.view_mode == "ASCII":
+                previous_mode = getattr(
+                    self,
+                    "_view_mode_before_ascii",
+                    "NORMAL",
+                )
+                self.view_mode = (
+                    previous_mode
+                    if previous_mode != "ASCII"
+                    else "NORMAL"
+                )
+            else:
+                self._view_mode_before_ascii = self.view_mode
+                self.view_mode = "ASCII"
+
+        elif command == "layer":
+            index = self.VIEW_MODES.index(self.view_mode)
+            next_mode = self.VIEW_MODES[
+                (index + 1) % len(self.VIEW_MODES)
+            ]
+            if next_mode == "ASCII":
+                self._view_mode_before_ascii = self.view_mode
+            self.view_mode = next_mode
+
+    def _toggle_display_layer(self, position: tuple[int, int]) -> bool:
+        for layer, rect in self.display_layer_rects.items():
+            if rect.collidepoint(position):
+                self.display_layers[layer] = not self.display_layers[layer]
+                return True
+        return False
+
+    def consume_pending_timeline_seek(self) -> int | None:
+        target_tick = self._pending_timeline_seek
+        self._pending_timeline_seek = None
+        return target_tick
+
+    def consume_timeline_history_change(self) -> bool:
+        history_changed = self._timeline_history_changed
+        self._timeline_history_changed = False
+        return history_changed
 
     def _zoom_camera(
         self,
@@ -587,40 +748,39 @@ class PygameRenderer(Renderer):
 
         self.ui.draw_label(
             self.screen,
-            "EIDOLON",
+            "Eidolon",
             20,
-            15,
+            16,
             mono=False,
-            size=20,
+            size=21,
             color=self.theme.text,
-            bold=True,
         )
 
         self.ui.draw_label(
             self.screen,
-            "WORLD OBSERVATORY",
-            122,
-            21,
+            "Field station",
+            105,
+            24,
             mono=False,
-            size=10,
+            size=12,
             color=self.theme.text_secondary,
         )
 
-        x = 370
+        x = 320
 
         metrics = [
             (
-                "SEED",
+                "Seed",
                 str(self.seed)
                 if self.seed is not None
                 else "—",
             ),
             (
-                "TICK",
+                "Tick",
                 f"{simulation.clock.tick:,}",
             ),
             (
-                "POPULATION",
+                "Population",
                 str(
                     sum(
                         1
@@ -631,11 +791,7 @@ class PygameRenderer(Renderer):
                 ),
             ),
             (
-                "SPEED",
-                f"{self.speed}×",
-            ),
-            (
-                "BIRTHS",
+                "Total births",
                 str(
                     simulation.population_lifecycle.births
                 ),
@@ -647,30 +803,28 @@ class PygameRenderer(Renderer):
                 self.screen,
                 label,
                 x,
-                15,
+                10,
                 mono=False,
-                size=9,
+                size=10,
                 color=self.theme.text_muted,
-                bold=True,
             )
 
             self.ui.draw_label(
                 self.screen,
                 value,
                 x,
-                34,
+                28,
                 mono=True,
-                size=13,
+                size=14,
                 color=self.theme.text,
-                bold=True,
             )
 
-            x += 150
+            x += 160
 
         state = (
-            "PAUSED"
+            "Paused"
             if self.paused
-            else "RUNNING"
+            else "Running"
         )
 
         state_color = (
@@ -679,30 +833,33 @@ class PygameRenderer(Renderer):
             else self.theme.accent
         )
 
-        self.ui.draw_right_label(
-            self.screen,
-            f"●  {state}",
-            rect.right - 20,
-            27,
-            mono=False,
-            size=11,
-            color=state_color,
-            bold=True,
+        state_surface = self.fonts.ui(12, bold=True).render(
+            state,
+            True,
+            state_color,
         )
-
-        pygame.draw.line(
-            self.screen,
-            self.theme.accent_dim,
-            (
-                20,
-                rect.bottom - 2,
-            ),
-            (
-                136,
-                rect.bottom - 2,
-            ),
-            2,
+        state_rect = state_surface.get_rect(
+            midright=(rect.right - 20, rect.centery),
         )
+        pygame.draw.circle(
+            self.screen,
+            state_color,
+            (state_rect.left - 10, rect.centery),
+            3,
+        )
+        self.screen.blit(state_surface, state_rect)
+        if self._last_birth_pass_feedback is not None:
+            feedback = self.fonts.mono(9).render(
+                self._last_birth_pass_feedback,
+                True,
+                self.theme.text_muted,
+            )
+            self.screen.blit(
+                feedback,
+                feedback.get_rect(
+                    bottomright=(rect.right - 20, rect.bottom - 4),
+                ),
+            )
 
     # ------------------------------------------------------------------
     # World
@@ -713,6 +870,26 @@ class PygameRenderer(Renderer):
         simulation,
     ) -> None:
         rect = self.ui.world_rect
+        highlighted_statuses = frozenset(
+            status
+            for status in (LOW_ENERGY, HUNGRY, MATE_READY, JUVENILE)
+            if self.display_layers[status]
+        )
+        agent_statuses = (
+            classify_agent_statuses(simulation)
+            if highlighted_statuses
+            else {}
+        )
+        visible_agents = [
+            agent
+            for agent in simulation.agents
+            if agent.alive
+            and (
+                self.display_layers["agents"]
+                or agent_statuses.get(agent.id, frozenset())
+                & highlighted_statuses
+            )
+        ]
 
         pygame.draw.rect(
             self.screen,
@@ -726,22 +903,36 @@ class PygameRenderer(Renderer):
             self.camera,
             rect,
             self.view_mode,
+            agents=visible_agents,
+            selected_agent_id=self.selected_agent_id,
+            show_terrain=self.display_layers["terrain"],
+            show_resources=self.display_layers["resources"],
+            agent_statuses=agent_statuses,
+            highlighted_statuses=highlighted_statuses,
         )
 
-        self.overlay_renderer.render_population_density(
-            self.screen,
-            simulation,
-            self.camera,
-            rect,
-        )
+        if self.view_mode == "ASCII":
+            self._render_ascii_legend(rect)
+        else:
+            if self.display_layers["agents"]:
+                self.overlay_renderer.render_population_density(
+                    self.screen,
+                    simulation,
+                    self.camera,
+                    rect,
+                )
 
-        self.agent_renderer.render(
-            self.screen,
-            simulation,
-            self.camera,
-            rect,
-            self.selected_agent_id,
-        )
+            if self.display_layers["agents"] or highlighted_statuses:
+                self.agent_renderer.render(
+                    self.screen,
+                    simulation,
+                    self.camera,
+                    rect,
+                    self.selected_agent_id,
+                    agent_statuses=agent_statuses,
+                    show_agents=self.display_layers["agents"],
+                    highlighted_statuses=highlighted_statuses,
+                )
 
         self.overlay_renderer.draw_world_boundary(
             self.screen,
@@ -750,14 +941,17 @@ class PygameRenderer(Renderer):
             rect,
         )
 
+        self._render_map_scale(simulation, rect)
+        if self.view_mode != "ASCII":
+            self._render_map_coordinates(simulation, rect)
+
         label = self.fonts.mono(
-            10,
-            bold=True,
+            11,
         ).render(
             (
-                f"WORLD  "
+                f"World  "
                 f"{simulation.world.width}"
-                f"×"
+                f" × "
                 f"{simulation.world.height}"
             ),
             True,
@@ -772,54 +966,12 @@ class PygameRenderer(Renderer):
             ),
         )
 
-        mode_label = self.fonts.mono(
-            10,
-            bold=True,
-        ).render(
-            f"LAYER  {self.view_mode}",
-            True,
-            self.theme.text_secondary,
-        )
-
-        chip = pygame.Rect(
-            rect.right
-            - mode_label.get_width()
-            - 27,
-            rect.y + 10,
-            mode_label.get_width() + 16,
-            23,
-        )
-
-        pygame.draw.rect(
-            self.screen,
-            self.theme.panel,
-            chip,
-            border_radius=4,
-        )
-
-        pygame.draw.rect(
-            self.screen,
-            self.theme.border,
-            chip,
-            1,
-            border_radius=4,
-        )
-
-        self.screen.blit(
-            mode_label,
-            (
-                chip.x + 8,
-                chip.y + 5,
-            ),
-        )
-
         newborn_count = _recent_birth_count(simulation)
         if newborn_count:
             birth_label = self.fonts.mono(
-                10,
-                bold=True,
+                11,
             ).render(
-                f"NEW CHILD ×{newborn_count}",
+                f"New this tick  {newborn_count}",
                 True,
                 self.theme.accent,
             )
@@ -848,6 +1000,340 @@ class PygameRenderer(Renderer):
                     center=birth_chip.center,
                 ),
             )
+
+    def _render_ascii_legend(self, rect: pygame.Rect) -> None:
+        entries = [
+            (
+                self.world_renderer._ASCII_GLYPHS[biome],
+                biome.name.title(),
+                self.world_renderer._ASCII_COLORS[biome],
+            )
+            for biome in Biome
+        ]
+        entries.extend(
+            (
+                ("*", "Flora", self.theme.text_secondary),
+                ("+", "Food", self.theme.warning),
+                ("@", "Agent", self.theme.accent),
+                ("&", "Crowd", self.theme.accent),
+                ("X", "Selected", self.theme.text),
+                ("!", "Low energy", self.theme.danger),
+                ("h", "Hungry", self.theme.warning),
+                ("R", "Mate-ready", self.theme.info),
+                ("j", "Juvenile", self.theme.accent),
+            )
+        )
+        font = self.fonts.mono(12)
+        world_left = self.camera.world_to_screen(0, 0, rect)[0]
+        world_right = self.camera.world_to_screen(
+            self._world.width,
+            self._world.height,
+            rect,
+        )[0]
+        glyph_width = font.size("M")[0]
+        name_width = max(font.size(name)[0] for _, name, _ in entries)
+        column_width = glyph_width + 8 + name_width
+        vertical_width = column_width + 24
+        rows = len(entries)
+        columns = 1
+        left_gutter = world_left - rect.left
+        right_gutter = rect.right - world_right
+        if left_gutter >= vertical_width + 12:
+            x = rect.left + 10
+            y = rect.top + 42
+        elif right_gutter >= vertical_width + 12:
+            x = world_right + 8
+            y = rect.top + 42
+        else:
+            columns = 2
+            rows = (len(entries) + 1) // 2
+            x = rect.right - (column_width * 2 + 48) - 12
+            y = rect.top + 12
+
+        legend_rect = pygame.Rect(
+            x,
+            y,
+            column_width * columns + 24 + (12 if columns == 2 else 0),
+            32 + rows * 18,
+        )
+        pygame.draw.rect(
+            self.screen,
+            self.theme.panel,
+            legend_rect,
+            border_radius=4,
+        )
+        pygame.draw.rect(
+            self.screen,
+            self.theme.border,
+            legend_rect,
+            1,
+            border_radius=4,
+        )
+        self.ui.draw_label(
+            self.screen,
+            "Legend",
+            legend_rect.x + 12,
+            legend_rect.y + 7,
+            size=12,
+            color=self.theme.text_secondary,
+        )
+        if columns == 2:
+            pygame.draw.line(
+                self.screen,
+                self.theme.separator,
+                (legend_rect.centerx, legend_rect.y + 26),
+                (legend_rect.centerx, legend_rect.bottom - 8),
+                1,
+            )
+
+        for index, (glyph, name, color) in enumerate(entries):
+            column = index // rows
+            row = index % rows
+            entry_x = (
+                legend_rect.x
+                + 12
+                + column * (column_width + 12)
+            )
+            entry_y = legend_rect.y + 27 + row * 18
+            self.screen.blit(
+                font.render(glyph, True, color),
+                (entry_x, entry_y),
+            )
+            self.screen.blit(
+                font.render(name, True, self.theme.text_secondary),
+                (entry_x + glyph_width + 8, entry_y),
+            )
+
+    def _render_display_layers(self, rect: pygame.Rect) -> None:
+        options = (
+            ("terrain", "Terrain", self.theme.accent),
+            ("resources", "Resources", self.theme.warning),
+            ("agents", "Agents", self.theme.accent),
+            (LOW_ENERGY, "Low energy", self.theme.danger),
+            (HUNGRY, "Hungry", self.theme.warning),
+            (MATE_READY, "Mate-ready", self.theme.info),
+            (JUVENILE, "Juvenile", self.theme.accent),
+        )
+        font = self.fonts.ui(11)
+        pygame.draw.rect(
+            self.screen,
+            self.theme.panel_secondary,
+            rect,
+        )
+        pygame.draw.line(
+            self.screen,
+            self.theme.border,
+            rect.bottomleft,
+            rect.bottomright,
+            1,
+        )
+        self.ui.draw_label(
+            self.screen,
+            "Map layers",
+            rect.x + 12,
+            rect.centery - 7,
+            size=11,
+            color=self.theme.text_secondary,
+        )
+
+        self.display_layer_rects.clear()
+        cursor_x = rect.x + 106
+        row_y = rect.centery - 9
+        for key, label, color in options:
+            item_width = 12 + 6 + font.size(label)[0] + 16
+            item_rect = pygame.Rect(
+                cursor_x,
+                row_y,
+                item_width - 4,
+                18,
+            )
+            self.display_layer_rects[key] = item_rect
+            checkbox = pygame.Rect(
+                item_rect.x,
+                item_rect.y + 3,
+                12,
+                12,
+            )
+            checked = self.display_layers[key]
+            pygame.draw.rect(
+                self.screen,
+                self.theme.panel_raised,
+                checkbox,
+                border_radius=2,
+            )
+            pygame.draw.rect(
+                self.screen,
+                color if checked else self.theme.border_strong,
+                checkbox,
+                1,
+                border_radius=2,
+            )
+            if checked:
+                pygame.draw.line(
+                    self.screen,
+                    color,
+                    (checkbox.x + 3, checkbox.y + 6),
+                    (checkbox.x + 5, checkbox.y + 9),
+                    2,
+                )
+                pygame.draw.line(
+                    self.screen,
+                    color,
+                    (checkbox.x + 5, checkbox.y + 9),
+                    (checkbox.x + 10, checkbox.y + 3),
+                    2,
+                )
+            self.ui.draw_label(
+                self.screen,
+                label,
+                checkbox.right + 6,
+                item_rect.y + 1,
+                size=11,
+                color=(
+                    self.theme.text
+                    if checked
+                    else self.theme.text_secondary
+                ),
+            )
+            cursor_x += item_width
+
+    def _render_map_coordinates(
+        self,
+        simulation,
+        rect: pygame.Rect,
+    ) -> None:
+        top_left = self.camera.world_to_screen(
+            0,
+            0,
+            rect,
+        )
+        bottom_right = self.camera.world_to_screen(
+            simulation.world.width,
+            simulation.world.height,
+            rect,
+        )
+        if (
+            top_left[0] < rect.left
+            or top_left[1] < rect.top + 14
+            or bottom_right[0] > rect.right
+            or bottom_right[1] > rect.bottom
+        ):
+            return
+
+        font = self.fonts.mono(9)
+        for index in range(5):
+            ratio = index / 4
+            x = round(top_left[0] + (bottom_right[0] - top_left[0]) * ratio)
+            y = round(top_left[1] + (bottom_right[1] - top_left[1]) * ratio)
+            x_label = font.render(
+                f"{round(simulation.world.width * ratio)}",
+                True,
+                self.theme.text_muted,
+            )
+            y_label = font.render(
+                f"{round(simulation.world.height * ratio)}",
+                True,
+                self.theme.text_muted,
+            )
+            pygame.draw.line(
+                self.screen,
+                self.theme.border_strong,
+                (x, top_left[1]),
+                (x, top_left[1] + 4),
+                1,
+            )
+            pygame.draw.line(
+                self.screen,
+                self.theme.border_strong,
+                (top_left[0] - 4, y),
+                (top_left[0], y),
+                1,
+            )
+            self.screen.blit(
+                x_label,
+                x_label.get_rect(midtop=(x, top_left[1] - 14)),
+            )
+            self.screen.blit(
+                y_label,
+                y_label.get_rect(midright=(top_left[0] - 7, y)),
+            )
+
+    def _render_map_scale(
+        self,
+        simulation,
+        rect: pygame.Rect,
+    ) -> None:
+        world_right = self.camera.world_to_screen(
+            simulation.world.width,
+            simulation.world.height,
+            rect,
+        )[0]
+        gutter = rect.right - world_right
+        if gutter < 140:
+            return
+
+        x = world_right + 22
+        north_y = rect.y + 82
+        self.ui.draw_centered_label(
+            self.screen,
+            "N",
+            pygame.Rect(x, north_y - 20, 20, 16),
+            mono=True,
+            size=11,
+            color=self.theme.text_secondary,
+        )
+        pygame.draw.line(
+            self.screen,
+            self.theme.text_muted,
+            (x + 10, north_y + 18),
+            (x + 10, north_y),
+            1,
+        )
+        pygame.draw.line(
+            self.screen,
+            self.theme.text_muted,
+            (x + 10, north_y),
+            (x + 6, north_y + 6),
+            1,
+        )
+        pygame.draw.line(
+            self.screen,
+            self.theme.text_muted,
+            (x + 10, north_y),
+            (x + 14, north_y + 6),
+            1,
+        )
+
+        scale_tiles = min(
+            10,
+            max(1, int((gutter - 44) / self.camera.zoom)),
+        )
+        scale_width = round(scale_tiles * self.camera.zoom)
+        scale_y = rect.centery + 26
+        pygame.draw.line(
+            self.screen,
+            self.theme.text_secondary,
+            (x, scale_y),
+            (x + scale_width, scale_y),
+            1,
+        )
+        for marker_x in (x, x + scale_width):
+            pygame.draw.line(
+                self.screen,
+                self.theme.text_secondary,
+                (marker_x, scale_y - 4),
+                (marker_x, scale_y + 4),
+                1,
+            )
+        scale_label = self.fonts.mono(10).render(
+            f"{scale_tiles} tiles",
+            True,
+            self.theme.text_muted,
+        )
+        self.screen.blit(
+            scale_label,
+            scale_label.get_rect(topleft=(x, scale_y + 8)),
+        )
 
     def _render_right_panel(
         self,

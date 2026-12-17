@@ -20,6 +20,7 @@ def test_checkpoint_restores_reproduction_state_and_branches_are_isolated() -> N
         reproduction=replace(
             CONFIG.reproduction,
             maturity_age=0,
+            conception_probability=1.0,
         ),
     )
     female = AgentFactory.create(
@@ -29,6 +30,7 @@ def test_checkpoint_restores_reproduction_state_and_branches_are_isolated() -> N
         config=config,
         energy=100.0,
         age=200,
+        reproductive_drive=1.0,
     )
     male = AgentFactory.create(
         identity=AgentIdentity(agent_id=2),
@@ -37,6 +39,7 @@ def test_checkpoint_restores_reproduction_state_and_branches_are_isolated() -> N
         config=config,
         energy=100.0,
         age=200,
+        reproductive_drive=1.0,
     )
     original = Simulation(
         world=World(4, 4),
@@ -47,6 +50,7 @@ def test_checkpoint_restores_reproduction_state_and_branches_are_isolated() -> N
     )
     original.update_all_agents = lambda: None
     original.step()
+    original.agents[0].reproductive_drive = 0.73
 
     checkpoint = Checkpoint.capture(
         original,
@@ -69,6 +73,7 @@ def test_checkpoint_restores_reproduction_state_and_branches_are_isolated() -> N
             agent.identity.generation,
             agent.phenotype.sex,
             agent.last_reproduction_tick,
+            agent.reproductive_drive,
         )
         for agent in branch_a.agents
     ] == [
@@ -77,6 +82,7 @@ def test_checkpoint_restores_reproduction_state_and_branches_are_isolated() -> N
             agent.identity.generation,
             agent.phenotype.sex,
             agent.last_reproduction_tick,
+            agent.reproductive_drive,
         )
         for agent in branch_b.agents
     ]

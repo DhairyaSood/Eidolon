@@ -37,6 +37,8 @@ def is_reproduction_eligible(
         return False
     if agent.age is None or agent.age < reproduction.maturity_age:
         return False
+    if agent.reproductive_drive < reproduction.minimum_drive_to_mate:
+        return False
     if agent.hunger is None or agent.hunger > reproduction.maximum_hunger:
         return False
     if agent.energy is None:
@@ -177,6 +179,16 @@ class ReproductionSystem:
             if not candidates:
                 continue
 
+            conception_probability = (
+                config.reproduction.conception_probability
+                * min(
+                    parent_a.reproductive_drive,
+                    parent_b.reproductive_drive,
+                )
+            )
+            if reproduction_rng.random() >= conception_probability:
+                continue
+
             birth_position = reproduction_rng.choice(candidates)
             inherited = combine(
                 parent_a.phenotype,
@@ -202,6 +214,8 @@ class ReproductionSystem:
             reproduction = config.reproduction
             parent_a.energy -= reproduction.parent_energy_cost
             parent_b.energy -= reproduction.parent_energy_cost
+            parent_a.reproductive_drive = 0.0
+            parent_b.reproductive_drive = 0.0
             parent_a.last_reproduction_tick = tick
             parent_b.last_reproduction_tick = tick
 

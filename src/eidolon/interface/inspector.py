@@ -2,11 +2,21 @@ from __future__ import annotations
 
 import pygame
 
+from eidolon.rendering.agent_renderer import (
+    HUNGRY,
+    JUVENILE,
+    LOW_ENERGY,
+    MATE_READY,
+    classify_agent_statuses,
+)
 from eidolon.rendering.theme import Fonts, Theme
+from eidolon.world.biome import Biome
 
 
 class Inspector:
     """Agent and world observability panel."""
+
+    SCROLL_STEP = 48
 
     def __init__(
         self,
@@ -15,6 +25,20 @@ class Inspector:
     ) -> None:
         self.theme = theme
         self.fonts = fonts
+        self.scroll_offset = 0
+        self._max_scroll = 0
+        self._content_key: int | None = None
+        self._summary_key: tuple[int, int, int] | None = None
+        self._summary: dict | None = None
+
+    def scroll(self, amount: int) -> None:
+        self.scroll_offset = max(
+            0,
+            min(
+                self._max_scroll,
+                self.scroll_offset - amount * self.SCROLL_STEP,
+            ),
+        )
 
     def render(
         self,
@@ -38,96 +62,66 @@ class Inspector:
 
         x = rect.x + 20
         right = rect.right - 20
-        y = rect.y + 18
 
         self._text(
             surface,
-            "OBSERVER",
+            "Field record",
             x,
-            y,
-            size=18,
+            rect.y + 16,
+            size=20,
             color=self.theme.text,
             font_kind="ui",
             bold=True,
         )
 
-        y += 38
-
         pygame.draw.line(
             surface,
             self.theme.separator,
-            (x, y),
-            (right, y),
+            (x, rect.y + 54),
+            (right, rect.y + 54),
             1,
         )
 
-        y += 22
+        body_rect = pygame.Rect(
+            rect.x + 1,
+            rect.y + 62,
+            rect.width - 2,
+            rect.height - 122,
+        )
+        previous_clip = surface.get_clip()
+        surface.set_clip(body_rect)
+
+        content_key = (
+            selected_agent.id
+            if selected_agent is not None
+            else None
+        )
+        if content_key != self._content_key:
+            self.scroll_offset = 0
+            self._content_key = content_key
+        y = body_rect.y + 10 - self.scroll_offset
 
         if selected_agent is None:
-            self._text(
+            y = self._render_world_overview(
                 surface,
-                "SELECT AN AGENT",
+                simulation,
                 x,
-                y,
-                size=12,
-                color=self.theme.text_secondary,
-                font_kind="ui",
-                bold=True,
-            )
-
-            self._text(
-                surface,
-                "CLICK AN AGENT IN THE WORLD",
-                x,
-                y + 25,
-                size=10,
-                color=self.theme.text_muted,
-                font_kind="ui",
-            )
-
-            y += 78
-
-            y = self._section(
-                surface,
-                "WORLD STATE",
-                x,
+                right,
                 y,
             )
 
-            y = self._metric(
-                surface,
-                "POPULATION",
-                str(self._population(simulation)),
-                x,
-                y,
-            )
-
-            y = self._metric(
-                surface,
-                "FOOD",
-                self._food_status(simulation),
-                x,
-                y,
-            )
-
-            self._metric(
-                surface,
-                "TICK",
-                f"{simulation.clock.tick:,}",
-                x,
-                y,
-            )
-
+            self._update_scroll_limit(y, body_rect)
+            surface.set_clip(previous_clip)
             self._footer(
                 surface,
                 rect,
+                selected=False,
             )
-
             return
 
         self._text(
             surface,
-            f"AGENT / {selected_agent.id:06d}",
+            f"Agent  {selected_agent.id:06d}",
             x,
             y,
             size=16,
@@ -137,9 +131,9 @@ class Inspector:
         )
 
         status = (
-            "ALIVE"
+            "Alive"
             if selected_agent.alive
-            else "DEAD"
+            else "Dead"
         )
 
         self._text(
@@ -158,7 +152,7 @@ class Inspector:
             bold=True,
         )
 
-        y += 38
+        y += 30
 
         pygame.draw.line(
             surface,
@@ -168,7 +162,7 @@ class Inspector:
             1,
         )
 
-        y += 20
+        y += 14
 
         # --------------------------------------------------------------
         # Identity
@@ -182,14 +176,6 @@ class Inspector:
         )
 
         identity = selected_agent.identity
-
-        y = self._metric(
-            surface,
-            "ID",
-            str(identity.agent_id),
-            x,
-            y,
-        )
 
         y = self._metric(
             surface,
@@ -207,10 +193,18 @@ class Inspector:
             y,
         )
 
+        y = self._metric(
+            surface,
+            "AGE",
+            str(selected_agent.age),
+            x,
+            y,
+        )
+
         parent_ids = (
             ", ".join(str(value) for value in identity.parent_ids)
             if identity.parent_ids
-            else "NONE"
+            else "None"
         )
         y = self._metric(
             surface,
@@ -246,7 +240,7 @@ class Inspector:
         y = self._metric(
             surface,
             "SEX",
-            phenotype.sex.value.upper(),
+            phenotype.sex.value.title(),
             x,
             y,
         )
@@ -287,7 +281,7 @@ class Inspector:
             (
                 f"{last_tick:,}"
                 if last_tick is not None
-                else "NEVER"
+                else "Never"
             ),
             x,
             y,
@@ -311,22 +305,10 @@ class Inspector:
             y,
         )
 
-        newborn_age = selected_agent.age
         y = self._metric(
             surface,
-            "LIFE STAGE",
-            (
-                "NEWBORN"
-                if newborn_age is not None
-                and newborn_age <= 20
-                else "ADULT"
-                if (
-                    newborn_age is not None
-                    and newborn_age
-                    >= simulation.config.reproduction.maturity_age
-                )
-                else "JUVENILE"
-            ),
+            "REPRO DRIVE",
+            f"{selected_agent.reproductive_drive:.2f}",
             x,
             y,
         )
@@ -374,27 +356,20 @@ class Inspector:
             self.theme.warning,
         )
 
-        y = self._metric(
-            surface,
-            "AGE",
-            str(selected_agent.age),
-            x,
-            y,
-        )
-
         y += 4
 
         # --------------------------------------------------------------
-        # Location
+        # Habitat
         # --------------------------------------------------------------
 
         y = self._section(
             surface,
-            "LOCATION",
+            "HABITAT",
             x,
             y,
         )
 
+        tile = simulation.world.get_tile(selected_agent.position)
         y = self._metric(
             surface,
             "POSITION",
@@ -402,6 +377,46 @@ class Inspector:
                 f"({selected_agent.position.x:02d}, "
                 f"{selected_agent.position.y:02d})"
             ),
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "BIOME",
+            tile.biome.name.title() if tile.biome is not None else "Unknown",
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "ELEVATION",
+            f"{tile.elevation:.2f}",
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "TEMPERATURE",
+            f"{tile.temperature:.2f}",
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "MOISTURE",
+            f"{tile.moisture:.2f}",
+            x,
+            y,
+        )
+
+        y = self._metric(
+            surface,
+            "LOCAL FOOD",
+            f"{tile.food:.1f} / {tile.food_capacity:.1f}",
             x,
             y,
         )
@@ -426,7 +441,7 @@ class Inspector:
         if not positions:
             self._text(
                 surface,
-                "NO RECENT PATH DATA",
+                "No recent path data",
                 x,
                 y,
                 size=10,
@@ -434,23 +449,8 @@ class Inspector:
                 font_kind="ui",
             )
         else:
-            available_height = max(
-                0,
-                rect.bottom
-                - y
-                - 60,
-            )
-
-            max_rows = max(
-                1,
-                min(
-                    5,
-                    available_height // 23,
-                ),
-            )
-
             for index, position in enumerate(
-                positions[-max_rows:],
+                positions[-5:],
                 start=1,
             ):
                 self._text(
@@ -478,9 +478,268 @@ class Inspector:
 
                 y += 23
 
+        self._update_scroll_limit(y, body_rect)
+        surface.set_clip(previous_clip)
         self._footer(
             surface,
             rect,
+            selected=True,
+        )
+
+    def _render_world_overview(
+        self,
+        surface: pygame.Surface,
+        simulation,
+        x: int,
+        right: int,
+        y: int,
+    ) -> int:
+        self._text(
+            surface,
+            "Click a marker to inspect an agent",
+            x,
+            y,
+            size=12,
+            color=self.theme.text_secondary,
+            font_kind="ui",
+        )
+        y += 22
+
+        summary = self._world_summary(simulation)
+
+        y = self._section(surface, "Demography", x, y)
+        y = self._compact_metric(
+            surface, "Dead agents", str(summary["dead"]), x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Low energy", str(summary["low_energy"]), x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Hungry", str(summary["hungry"]), x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Mate-ready", str(summary["mate_ready"]), x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Juveniles", str(summary["juveniles"]), x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Mean age", f'{summary["mean_age"]:.1f} ticks', x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Mean energy", f'{summary["mean_energy"]:.1f}', x, right, y
+        )
+
+        y = self._section(surface, "Environment", x, y)
+        y = self._compact_metric(
+            surface, "Mean elevation", f'{summary["elevation"]:.2f}', x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Mean temperature", f'{summary["temperature"]:.2f}', x, right, y
+        )
+        y = self._compact_metric(
+            surface, "Mean moisture", f'{summary["moisture"]:.2f}', x, right, y
+        )
+
+        y = self._section(surface, "Biome coverage", x, y)
+        total_tiles = simulation.world.width * simulation.world.height
+        for biome in Biome:
+            count = summary["biomes"][biome]
+            y = self._biome_row(
+                surface,
+                biome.name.title(),
+                count,
+                total_tiles,
+                x,
+                right,
+                y,
+            )
+
+        y = self._section(surface, "Resources", x, y)
+        y = self._compact_metric(
+            surface,
+            "Food reserve",
+            f'{summary["reserve"]:.1f}%',
+            x,
+            right,
+            y,
+        )
+        y = self._compact_metric(
+            surface,
+            "Stored food",
+            f'{summary["food"]:.1f}',
+            x,
+            right,
+            y,
+        )
+        y = self._compact_metric(
+            surface,
+            "Food capacity",
+            f'{summary["capacity"]:.1f}',
+            x,
+            right,
+            y,
+        )
+        y = self._compact_metric(
+            surface,
+            "Mean growth / tick",
+            f'{summary["growth"]:.3f}',
+            x,
+            right,
+            y,
+        )
+        return y
+
+    def _world_summary(self, simulation) -> dict:
+        cache_key = (
+            id(simulation),
+            simulation.clock.tick,
+            simulation.population_lifecycle.births,
+        )
+        if cache_key == self._summary_key and self._summary is not None:
+            return self._summary
+
+        alive = [agent for agent in simulation.agents if agent.alive]
+        statuses = classify_agent_statuses(simulation)
+        tile_count = simulation.world.width * simulation.world.height
+        counts = {biome: 0 for biome in Biome}
+        elevation = temperature = moisture = food = capacity = growth = 0.0
+        for row in simulation.world.tiles:
+            for tile in row:
+                if tile.biome in counts:
+                    counts[tile.biome] += 1
+                elevation += tile.elevation
+                temperature += tile.temperature
+                moisture += tile.moisture
+                food += max(0.0, tile.food)
+                capacity += max(0.0, tile.food_capacity)
+                growth += max(0.0, tile.food_growth_rate)
+
+        summary = {
+            "dead": len(simulation.agents) - len(alive),
+            "low_energy": sum(
+                LOW_ENERGY in statuses.get(agent.id, frozenset())
+                for agent in alive
+            ),
+            "hungry": sum(
+                HUNGRY in statuses.get(agent.id, frozenset())
+                for agent in alive
+            ),
+            "mate_ready": sum(
+                MATE_READY in statuses.get(agent.id, frozenset())
+                for agent in alive
+            ),
+            "juveniles": sum(
+                JUVENILE in statuses.get(agent.id, frozenset())
+                for agent in alive
+            ),
+            "mean_age": (
+                sum(agent.age or 0 for agent in alive) / len(alive)
+                if alive
+                else 0.0
+            ),
+            "mean_energy": (
+                sum(agent.energy for agent in alive) / len(alive)
+                if alive
+                else 0.0
+            ),
+            "elevation": elevation / tile_count,
+            "temperature": temperature / tile_count,
+            "moisture": moisture / tile_count,
+            "food": food,
+            "capacity": capacity,
+            "reserve": food / capacity * 100 if capacity else 0.0,
+            "growth": growth / tile_count,
+            "biomes": counts,
+        }
+        self._summary_key = cache_key
+        self._summary = summary
+        return summary
+
+    def _compact_metric(
+        self,
+        surface: pygame.Surface,
+        label: str,
+        value: str,
+        x: int,
+        right: int,
+        y: int,
+    ) -> int:
+        self._text(
+            surface,
+            label,
+            x,
+            y,
+            size=12,
+            color=self.theme.text_secondary,
+            font_kind="ui",
+        )
+        self._text(
+            surface,
+            value,
+            right,
+            y,
+            size=12,
+            color=self.theme.text,
+            font_kind="mono",
+            right_aligned=True,
+        )
+        return y + 22
+
+    def _biome_row(
+        self,
+        surface: pygame.Surface,
+        label: str,
+        count: int,
+        total: int,
+        x: int,
+        right: int,
+        y: int,
+    ) -> int:
+        ratio = count / total if total else 0.0
+        self._text(
+            surface,
+            label,
+            x,
+            y,
+            size=12,
+            color=self.theme.text_secondary,
+            font_kind="ui",
+        )
+        self._text(
+            surface,
+            f"{count:,}  {ratio * 100:.1f}%",
+            right,
+            y,
+            size=11,
+            color=self.theme.text,
+            font_kind="mono",
+            right_aligned=True,
+        )
+        track = pygame.Rect(x, y + 16, right - x, 3)
+        pygame.draw.rect(surface, self.theme.panel_raised, track)
+        if count:
+            fill = pygame.Rect(
+                track.x,
+                track.y,
+                max(1, round(track.width * ratio)),
+                track.height,
+            )
+            pygame.draw.rect(surface, self.theme.accent_dim, fill)
+        return y + 24
+
+    def _update_scroll_limit(
+        self,
+        content_bottom: int,
+        body_rect: pygame.Rect,
+    ) -> None:
+        self._max_scroll = max(
+            0,
+            content_bottom + self.scroll_offset - body_rect.bottom + 8,
+        )
+        self.scroll_offset = min(
+            self.scroll_offset,
+            self._max_scroll,
         )
 
     # ------------------------------------------------------------------
@@ -496,16 +755,16 @@ class Inspector:
     ) -> int:
         self._text(
             surface,
-            text,
+            text.capitalize(),
             x,
             y,
-            size=10,
+            size=12,
             color=self.theme.text_muted,
             font_kind="ui",
             bold=True,
         )
 
-        return y + 26
+        return y + 24
 
     def _metric(
         self,
@@ -517,10 +776,10 @@ class Inspector:
     ) -> int:
         self._text(
             surface,
-            label,
+            label.capitalize(),
             x,
             y,
-            size=11,
+            size=12,
             color=self.theme.text_secondary,
             font_kind="ui",
         )
@@ -530,7 +789,7 @@ class Inspector:
             value,
             x + 145,
             y,
-            size=11,
+            size=12,
             color=self.theme.text,
             font_kind="mono",
             bold=True,
@@ -558,10 +817,10 @@ class Inspector:
 
         self._text(
             surface,
-            label,
+            label.capitalize(),
             x,
             y,
-            size=11,
+            size=12,
             color=self.theme.text_secondary,
             font_kind="ui",
         )
@@ -571,7 +830,7 @@ class Inspector:
             value,
             x + 145,
             y,
-            size=11,
+            size=12,
             color=self.theme.text,
             font_kind="mono",
             bold=True,
@@ -625,6 +884,8 @@ class Inspector:
         self,
         surface: pygame.Surface,
         rect: pygame.Rect,
+        *,
+        selected: bool,
     ) -> None:
         y = rect.bottom - 48
 
@@ -639,26 +900,35 @@ class Inspector:
             1,
         )
 
-        self._text(
-            surface,
-            "CLICK WORLD · SELECT",
-            x,
-            y + 2,
-            size=10,
-            color=self.theme.text_muted,
-            font_kind="ui",
-        )
+        if selected:
+            self._text(
+                surface,
+                "Click map to inspect another agent",
+                x,
+                y + 2,
+                size=11,
+                color=self.theme.text_muted,
+                font_kind="ui",
+            )
 
-        self._text(
-            surface,
-            "F · FOLLOW",
-            right,
-            y + 2,
-            size=10,
-            color=self.theme.text_muted,
-            font_kind="mono",
-            right_aligned=True,
+        hint = (
+            "Wheel · more"
+            if self._max_scroll
+            else "F · follow"
+            if selected
+            else ""
         )
+        if hint:
+            self._text(
+                surface,
+                hint,
+                right,
+                y + 2,
+                size=10,
+                color=self.theme.text_muted,
+                font_kind="mono",
+                right_aligned=True,
+            )
 
     def _text(
         self,
@@ -702,38 +972,6 @@ class Inspector:
         surface.blit(
             rendered,
             target,
-        )
-
-    @staticmethod
-    def _population(simulation) -> int:
-        return sum(
-            1
-            for agent in simulation.agents
-            if agent.alive
-        )
-
-    @staticmethod
-    def _food_status(simulation) -> str:
-        total = 0.0
-        capacity = 0.0
-
-        for row in simulation.world.tiles:
-            for tile in row:
-                total += max(
-                    0.0,
-                    tile.food,
-                )
-
-                capacity += max(
-                    0.0,
-                    tile.food_capacity,
-                )
-
-        if capacity <= 0:
-            return "N/A"
-
-        return (
-            f"{total / capacity * 100:0.1f}%"
         )
 
     @staticmethod

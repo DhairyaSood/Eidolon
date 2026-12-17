@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 import random
+from math import isfinite
 
 from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.phenotype import Phenotype
@@ -35,6 +36,7 @@ class Agent:
         repr=False,
         compare=False,
     )
+    reproductive_drive: float = 0.0
 
     def __post_init__(self) -> None:
         config = self.config or CONFIG
@@ -48,6 +50,16 @@ class Agent:
         elif self.identity.agent_id != self.id:
             raise ValueError(
                 "agent identity ID must match Agent.id."
+            )
+
+        if (
+            isinstance(self.reproductive_drive, bool)
+            or not isinstance(self.reproductive_drive, (int, float))
+            or not isfinite(self.reproductive_drive)
+            or not 0.0 <= self.reproductive_drive <= 1.0
+        ):
+            raise ValueError(
+                "reproductive_drive must be a finite value in [0, 1]."
             )
 
         if self.phenotype is None:

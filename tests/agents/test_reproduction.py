@@ -52,6 +52,7 @@ def _agent(
         energy=energy,
         hunger=hunger,
         age=age,
+        reproductive_drive=1.0,
     )
 
 
@@ -85,12 +86,17 @@ def test_eligibility_rejects_maturity_hunger_energy_and_cooldown() -> None:
     low_energy = _agent(4, Position(3, 0), sex=Sex.MALE, energy=64.0)
     cooled_down = _agent(5, Position(4, 0), sex=Sex.FEMALE)
     cooled_down.last_reproduction_tick = 0
+    low_drive = _agent(6, Position(5, 0), sex=Sex.MALE)
+    low_drive.reproductive_drive = (
+        config.reproduction.minimum_drive_to_mate - 0.01
+    )
 
     assert is_reproduction_eligible(mature, tick=200, config=config)
     assert not is_reproduction_eligible(immature, tick=200, config=config)
     assert not is_reproduction_eligible(hungry, tick=200, config=config)
     assert not is_reproduction_eligible(low_energy, tick=200, config=config)
     assert not is_reproduction_eligible(cooled_down, tick=50, config=config)
+    assert not is_reproduction_eligible(low_drive, tick=200, config=config)
 
 
 def test_successful_birth_charges_parents_and_creates_independent_child() -> None:
@@ -102,6 +108,7 @@ def test_successful_birth_charges_parents_and_creates_independent_child() -> Non
             parent_energy_cost=20.0,
             newborn_energy=30.0,
             newborn_hunger=0.0,
+            conception_probability=1.0,
         ),
     )
     female = _agent(1, Position(1, 1), sex=Sex.FEMALE, energy=100.0)
@@ -127,6 +134,8 @@ def test_successful_birth_charges_parents_and_creates_independent_child() -> Non
     assert male.energy == 80.0
     assert female.last_reproduction_tick == 200
     assert male.last_reproduction_tick == 200
+    assert female.reproductive_drive == 0.0
+    assert male.reproductive_drive == 0.0
 
     child = result.offspring[0]
     assert child.id == 3
@@ -172,7 +181,13 @@ def test_no_free_birth_position_produces_no_cost_or_cooldown() -> None:
 
 
 def test_population_size_does_not_block_reproduction() -> None:
-    config = CONFIG
+    config = replace(
+        CONFIG,
+        reproduction=replace(
+            CONFIG.reproduction,
+            conception_probability=1.0,
+        ),
+    )
     female = _agent(1, Position(1, 1), sex=Sex.FEMALE)
     male = _agent(2, Position(1, 2), sex=Sex.MALE)
     world = World(2, 2)
@@ -217,8 +232,42 @@ def test_ineligible_pair_reaching_eligibility_check_is_counted_as_attempt() -> N
     assert result.successful_births == 0
 
 
+def test_zero_conception_probability_does_not_charge_parents() -> None:
+    config = replace(
+        CONFIG,
+        reproduction=replace(
+            CONFIG.reproduction,
+            conception_probability=0.0,
+        ),
+    )
+    female = _agent(1, Position(1, 1), sex=Sex.FEMALE)
+    male = _agent(2, Position(1, 2), sex=Sex.MALE)
+
+    result = ReproductionSystem().reproduce(
+        world=World(4, 4),
+        agents=(female, male),
+        tick=200,
+        next_agent_id=3,
+        config=config,
+        reproduction_rng=random.Random(12),
+        mutation_rng=random.Random(34),
+    )
+
+    assert result.successful_births == 0
+    assert female.energy == 100.0
+    assert male.energy == 100.0
+    assert female.last_reproduction_tick is None
+    assert male.last_reproduction_tick is None
+
+
 def test_one_thousand_seeded_pair_simulations_produce_valid_births() -> None:
-    config = CONFIG
+    config = replace(
+        CONFIG,
+        reproduction=replace(
+            CONFIG.reproduction,
+            conception_probability=1.0,
+        ),
+    )
     system = ReproductionSystem()
 
     for seed in range(1000):

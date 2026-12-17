@@ -17,7 +17,7 @@ from eidolon.core.simulation import Simulation
 from eidolon.world.position import Position
 
 
-CHECKPOINT_SCHEMA_VERSION = 4
+CHECKPOINT_SCHEMA_VERSION = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +33,7 @@ class AgentState:
     recent_positions: tuple[Position, ...]
     alive: bool
     last_reproduction_tick: int | None
+    reproductive_drive: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +102,9 @@ class Checkpoint:
                 alive=bool(agent.alive),
                 last_reproduction_tick=(
                     agent.last_reproduction_tick
+                ),
+                reproductive_drive=float(
+                    agent.reproductive_drive
                 ),
             )
             for agent in simulation.agents
@@ -233,6 +237,7 @@ class Checkpoint:
                 last_reproduction_tick=(
                     state.last_reproduction_tick
                 ),
+                reproductive_drive=state.reproductive_drive,
             )
             for state in self.agents
         ]

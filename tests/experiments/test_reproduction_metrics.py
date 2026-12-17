@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from eidolon.agents.agent_factory import AgentFactory
 from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.phenotype import Phenotype
@@ -19,12 +21,14 @@ def test_reproduction_metrics_read_lifecycle_and_alive_sexes() -> None:
         position=Position(0, 0),
         phenotype=Phenotype(vision_radius=2, sex=Sex.FEMALE),
         config=CONFIG,
+        reproductive_drive=0.2,
     )
     male = AgentFactory.create(
         identity=AgentIdentity(agent_id=3, parent_ids=(1, 2), generation=1),
         position=Position(1, 0),
         phenotype=Phenotype(vision_radius=2, sex=Sex.MALE),
         config=CONFIG,
+        reproductive_drive=0.4,
     )
     simulation = Simulation(
         world=World(4, 4),
@@ -50,6 +54,9 @@ def test_reproduction_metrics_read_lifecycle_and_alive_sexes() -> None:
     assert registry.get("population.female_alive").calculate(simulation) == 1.0
     assert registry.get("population.male_alive").calculate(simulation) == 1.0
     assert registry.get("agent.average_generation").calculate(simulation) == 0.5
+    assert registry.get(
+        "agent.average_reproductive_drive"
+    ).calculate(simulation) == pytest.approx(0.3)
 
 
 def test_reproduction_override_classification() -> None:
@@ -64,4 +71,7 @@ def test_reproduction_override_classification() -> None:
     ) == "runtime"
     assert classify_override(
         "reproduction.maturity_age"
+    ) == "runtime"
+    assert classify_override(
+        "mortality.old_age_death_probability"
     ) == "runtime"

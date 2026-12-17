@@ -30,6 +30,7 @@ class AgentFactory:
         alive: bool = True,
         last_reproduction_tick: int | None = None,
         recent_positions: deque[Position] | None = None,
+        reproductive_drive: float = 0.0,
     ) -> Agent:
         """Create an agent from explicit identity and phenotype.
 
@@ -70,4 +71,5 @@ class AgentFactory:
             alive=alive,
             last_reproduction_tick=last_reproduction_tick,
             config=config,
+            reproductive_drive=reproductive_drive,
         )

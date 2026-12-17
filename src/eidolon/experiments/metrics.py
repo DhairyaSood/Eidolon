@@ -358,6 +358,18 @@ def _male_alive(simulation: Simulation) -> float:
     )
 
 
+def _average_reproductive_drive(
+    simulation: Simulation,
+) -> float:
+    agents = _alive_agents(simulation)
+    return (
+        sum(agent.reproductive_drive for agent in agents)
+        / len(agents)
+        if agents
+        else 0.0
+    )
+
+
 def _average_generation(simulation: Simulation) -> float:
     agents = _alive_agents(simulation)
     return (
@@ -526,6 +538,12 @@ def default_metric_registry() -> MetricRegistry:
             "Average Age",
             "ticks",
             _average_age,
+        ),
+        MetricDefinition(
+            "agent.average_reproductive_drive",
+            "Average Reproductive Drive",
+            "drive",
+            _average_reproductive_drive,
         ),
         MetricDefinition(
             "agent.average_energy",

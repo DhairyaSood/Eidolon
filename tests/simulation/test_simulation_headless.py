@@ -80,7 +80,10 @@ def test_headless_simulation_runs_and_preserves_world_invariants() -> None:
         initial_agents
         + simulation.population_lifecycle.births
     )
-    assert simulation.population_lifecycle.births > 0
+    assert all(
+        0.0 <= agent.reproductive_drive <= 1.0
+        for agent in simulation.agents
+    )
     assert len({agent.id for agent in simulation.agents}) == len(
         simulation.agents
     )

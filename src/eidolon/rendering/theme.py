@@ -11,20 +11,20 @@ class Theme:
     # Surfaces
     # ------------------------------------------------------------
 
-    background: tuple[int, int, int] = (7, 9, 13)
+    background: tuple[int, int, int] = (12, 14, 12)
 
-    panel: tuple[int, int, int] = (14, 17, 22)
-    panel_secondary: tuple[int, int, int] = (10, 13, 18)
-    panel_raised: tuple[int, int, int] = (21, 25, 32)
-    panel_hover: tuple[int, int, int] = (27, 32, 39)
+    panel: tuple[int, int, int] = (19, 22, 19)
+    panel_secondary: tuple[int, int, int] = (15, 18, 16)
+    panel_raised: tuple[int, int, int] = (28, 32, 28)
+    panel_hover: tuple[int, int, int] = (37, 42, 36)
 
     # ------------------------------------------------------------
     # Borders
     # ------------------------------------------------------------
 
-    border: tuple[int, int, int] = (36, 43, 52)
-    border_strong: tuple[int, int, int] = (55, 65, 77)
-    separator: tuple[int, int, int] = (30, 36, 44)
+    border: tuple[int, int, int] = (43, 48, 42)
+    border_strong: tuple[int, int, int] = (62, 69, 58)
+    separator: tuple[int, int, int] = (34, 39, 34)
 
     # ------------------------------------------------------------
     # Typography
@@ -34,29 +34,29 @@ class Theme:
     # console.
     # ------------------------------------------------------------
 
-    text: tuple[int, int, int] = (242, 244, 247)
-    text_secondary: tuple[int, int, int] = (191, 198, 208)
-    text_muted: tuple[int, int, int] = (126, 136, 149)
+    text: tuple[int, int, int] = (231, 233, 225)
+    text_secondary: tuple[int, int, int] = (174, 181, 168)
+    text_muted: tuple[int, int, int] = (133, 142, 128)
 
     # ------------------------------------------------------------
     # Semantic colors
     # ------------------------------------------------------------
 
-    accent: tuple[int, int, int] = (124, 255, 178)
-    accent_dim: tuple[int, int, int] = (82, 168, 121)
+    accent: tuple[int, int, int] = (177, 199, 139)
+    accent_dim: tuple[int, int, int] = (112, 134, 91)
 
-    info: tuple[int, int, int] = (114, 167, 255)
-    warning: tuple[int, int, int] = (255, 184, 94)
-    danger: tuple[int, int, int] = (255, 95, 95)
+    info: tuple[int, int, int] = (129, 163, 168)
+    warning: tuple[int, int, int] = (198, 167, 113)
+    danger: tuple[int, int, int] = (204, 126, 112)
 
     # ------------------------------------------------------------
     # World
     # ------------------------------------------------------------
 
-    terrain_dark: tuple[int, int, int] = (9, 13, 17)
+    terrain_dark: tuple[int, int, int] = (10, 14, 12)
 
-    grid: tuple[int, int, int] = (30, 38, 45)
-    grid_strong: tuple[int, int, int] = (42, 51, 59)
+    grid: tuple[int, int, int] = (31, 39, 33)
+    grid_strong: tuple[int, int, int] = (43, 53, 43)
 
 
 THEME = Theme()

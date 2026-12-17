@@ -220,14 +220,62 @@ class Simulation:
 
         agent.age += 1
 
-        if (
-            agent.energy <= 0.0
-            and self.config.needs.starvation_death_probability > 0.0
-            and self.mortality_rng.random()
-            < self.config.needs.starvation_death_probability
-        ):
+        if self._dies_this_tick(agent):
             agent.alive = False
             self._remove_from_occupancy_index(agent)
+            return
+
+        self._update_reproductive_drive(agent)
+
+    def _dies_this_tick(
+        self,
+        agent: Agent,
+    ) -> bool:
+        mortality = self.config.mortality
+        probabilities = [mortality.random_death_probability]
+
+        if agent.age <= mortality.newborn_mortality_age:
+            probabilities.append(
+                mortality.newborn_mortality_probability
+            )
+        if agent.age >= mortality.old_age_start:
+            probabilities.append(
+                mortality.old_age_death_probability
+            )
+        if agent.energy <= 0.0:
+            probabilities.append(
+                self.config.needs.starvation_death_probability
+            )
+
+        survival_probability = 1.0
+        for probability in probabilities:
+            survival_probability *= 1.0 - probability
+
+        death_probability = 1.0 - survival_probability
+        return (
+            death_probability > 0.0
+            and self.mortality_rng.random() < death_probability
+        )
+
+    def _update_reproductive_drive(
+        self,
+        agent: Agent,
+    ) -> None:
+        reproduction = self.config.reproduction
+        required_energy = (
+            reproduction.parent_energy_cost
+            + reproduction.minimum_energy_after_cost
+        )
+        if (
+            agent.age >= reproduction.maturity_age
+            and agent.hunger <= reproduction.maximum_hunger
+            and agent.energy >= required_energy
+        ):
+            agent.reproductive_drive = min(
+                1.0,
+                agent.reproductive_drive
+                + reproduction.drive_increase_per_tick,
+            )
 
     def eat(self, agent: Agent) -> None:
         """Consume food and apply phenotype-dependent benefits."""

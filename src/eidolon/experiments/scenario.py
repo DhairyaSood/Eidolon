@@ -37,6 +37,7 @@ _INITIALIZATION_ALLOWED_PREFIXES = (
 _RUNTIME_ALLOWED_PREFIXES = (
     "vegetation.global_food_growth_multiplier",
     "needs.",
+    "mortality.",
     "ai.",
     "reproduction.",
     "phenotype.",

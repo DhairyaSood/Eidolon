@@ -5,6 +5,7 @@ from eidolon.config import (
     BiomeConfig,
     BoundedIntegerTraitConfig,
     EidolonConfig,
+    MortalityConfig,
     NeedsConfig,
     NoiseConfig,
     PhenotypeConfig,
@@ -123,6 +124,31 @@ def test_reproduction_energy_rules_are_validated() -> None:
     )
 
     with pytest.raises(ValueError, match="newborn_energy"):
+        config.validate()
+
+
+def test_invalid_conception_probability_is_rejected() -> None:
+    config = EidolonConfig(
+        reproduction=ReproductionConfig(
+            conception_probability=-0.1,
+        )
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="reproduction.conception_probability",
+    ):
+        config.validate()
+
+
+def test_invalid_mortality_probability_is_rejected() -> None:
+    config = EidolonConfig(
+        mortality=MortalityConfig(
+            random_death_probability=1.1,
+        )
+    )
+
+    with pytest.raises(ValueError, match="mortality.random_death_probability"):
         config.validate()
 
 

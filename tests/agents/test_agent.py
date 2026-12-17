@@ -151,6 +151,30 @@ def test_agent_tracks_the_last_successful_reproduction() -> None:
     assert agent.last_reproduction_tick == 20
 
 
+def test_agent_starts_with_no_reproductive_drive() -> None:
+    agent = AgentFactory.create(
+        identity=AgentIdentity(agent_id=5),
+        position=Position(0, 0),
+        phenotype=Phenotype(vision_radius=2),
+        config=CONFIG,
+    )
+
+    assert agent.reproductive_drive == 0.0
+
+
+def test_agent_rejects_invalid_reproductive_drive() -> None:
+    with pytest.raises(
+        ValueError,
+        match="reproductive_drive must be a finite value",
+    ):
+        Agent(
+            id=5,
+            position=Position(0, 0),
+            reproductive_drive=1.1,
+            config=CONFIG,
+        )
+
+
 def test_agent_rejects_invalid_last_reproduction_tick() -> None:
     with pytest.raises(
         ValueError,
