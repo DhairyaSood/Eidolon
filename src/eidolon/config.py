@@ -27,7 +27,7 @@ def _is_finite_number(value: object) -> bool:
 
 @dataclass
 class RunConfig:
-    seed: int = 104
+    seed: int = 372
     render_fps: int = 60
     base_simulation_ticks_per_second: float = 5.0
     simulation_speed_presets: tuple[int, ...] = (1, 10, 100)
