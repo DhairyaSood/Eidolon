@@ -4,7 +4,10 @@ import random
 
 from eidolon.agents.agent import Agent
 from eidolon.agents.physiology import Physiology
-from eidolon.agents.reproduction import ReproductionSystem
+from eidolon.agents.reproduction import (
+    ReproductionSystem,
+    is_reproduction_eligible,
+)
 from eidolon.ai.decision import choose_food_target
 from eidolon.ai.perception import find_visible_food
 from eidolon.config import CONFIG, EidolonConfig
@@ -172,6 +175,10 @@ class Simulation:
         if not agent.alive:
             return
 
+        if self.seek_mate(agent):
+            self.eat(agent)
+            return
+
         visible_food = find_visible_food(
             world=self.world,
             agent=agent,
@@ -192,6 +199,87 @@ class Simulation:
             self.wander(agent)
 
         self.eat(agent)
+
+    def seek_mate(self, agent: Agent) -> bool:
+        """Sometimes move a healthy, ready agent toward its nearest viable mate."""
+
+        if not is_reproduction_eligible(
+            agent,
+            tick=self.clock.tick,
+            config=self.config,
+        ):
+            return False
+
+        if (
+            self.random.random()
+            >= self.config.reproduction.mate_seeking_probability
+        ):
+            return False
+
+        target = self._nearest_viable_mate(agent)
+        if target is None:
+            return False
+
+        self.move_towards(agent, target.position)
+        return True
+
+    def _nearest_viable_mate(self, agent: Agent) -> Agent | None:
+        assert agent.phenotype is not None
+
+        def is_viable_mate(other: Agent) -> bool:
+            return (
+                other is not agent
+                and other.phenotype is not None
+                and other.phenotype.sex != agent.phenotype.sex
+                and is_reproduction_eligible(
+                    other,
+                    tick=self.clock.tick,
+                    config=self.config,
+                )
+            )
+
+        def distance_to(other: Agent) -> int:
+            return max(
+                abs(agent.position.x - other.position.x),
+                abs(agent.position.y - other.position.y),
+            )
+
+        if self._occupancy_index is None:
+            return min(
+                (
+                    other
+                    for other in self.agents
+                    if is_viable_mate(other)
+                ),
+                key=lambda other: (distance_to(other), other.id),
+                default=None,
+            )
+
+        for radius in range(1, max(self.world.width, self.world.height) + 1):
+            ring = {
+                Position(agent.position.x + dx, agent.position.y + dy)
+                for dx in range(-radius, radius + 1)
+                for dy in (-radius, radius)
+            }
+            ring.update(
+                Position(agent.position.x + dx, agent.position.y + dy)
+                for dx in (-radius, radius)
+                for dy in range(-radius + 1, radius)
+            )
+            mates = [
+                other
+                for position in sorted(
+                    ring,
+                    key=lambda position: (position.x, position.y),
+                )
+                if self.world.is_inside(position)
+                for other in self._occupancy_index.get(position, ())
+                if is_viable_mate(other)
+            ]
+            if mates:
+                return min(mates, key=lambda other: other.id)
+
+        return None
 
     def update_needs(self, agent: Agent) -> None:
         """Apply phenotype-dependent physiological changes."""

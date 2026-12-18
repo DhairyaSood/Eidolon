@@ -141,6 +141,20 @@ def test_invalid_conception_probability_is_rejected() -> None:
         config.validate()
 
 
+def test_invalid_mate_seeking_probability_is_rejected() -> None:
+    config = EidolonConfig(
+        reproduction=ReproductionConfig(
+            mate_seeking_probability=1.1,
+        )
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="reproduction.mate_seeking_probability",
+    ):
+        config.validate()
+
+
 def test_invalid_mortality_probability_is_rejected() -> None:
     config = EidolonConfig(
         mortality=MortalityConfig(

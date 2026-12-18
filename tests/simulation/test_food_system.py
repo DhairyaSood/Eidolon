@@ -25,14 +25,16 @@ def make_food_world() -> tuple[World, Position]:
 
 def test_food_growth_uses_delta_time_and_config_multiplier() -> None:
     world, position = make_food_world()
+    config = EidolonConfig()
+    config.vegetation.global_food_growth_multiplier = 2.0
 
-    food_system = FoodSystem()
+    food_system = FoodSystem(config)
     food_system.grow(
         world,
         delta_time=2.0,
     )
 
-    assert world.get_tile(position).food == pytest.approx(3.0)
+    assert world.get_tile(position).food == pytest.approx(4.0)
 
 
 def test_food_consumption_returns_actual_amount() -> None:

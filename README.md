@@ -33,7 +33,8 @@ Implemented systems currently include:
 - Basic perception and food-target selection
 - Basic hunger, energy, and aging
 - Sexual reproduction with inherited and mutated traits
-- A gradual reproductive drive and low-probability conception
+- Reproductive drive, probabilistic conception, mate-seeking movement, and
+  food regrowth tuned for population persistence
 - Probabilistic infant, random, old-age, and starvation mortality
 - Deterministic headless simulation testing
 - Multi-seed generation testing

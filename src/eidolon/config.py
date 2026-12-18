@@ -136,7 +136,7 @@ class VegetationConfig:
     global_vegetation_density_multiplier: float = 1.0
     preferred_temperature: float = 0.55
     temperature_sensitivity: float = 1.0
-    global_food_growth_multiplier: float = 1.0
+    global_food_growth_multiplier: float = 1.5
     global_initial_food_multiplier: float = 1.0
     global_decoration_density_multiplier: float = 1.0
     biome_base_density: dict[Biome, float] = field(
@@ -367,9 +367,10 @@ class ReproductionConfig:
     cooldown_ticks: int = 120
     newborn_energy: float = 30.0
     newborn_hunger: float = 0.0
-    drive_increase_per_tick: float = 0.0075
+    drive_increase_per_tick: float = 0.015
     minimum_drive_to_mate: float = 0.8
-    conception_probability: float = 0.005
+    conception_probability: float = 0.01
+    mate_seeking_probability: float = 0.15
 
 
 @dataclass
@@ -650,6 +651,7 @@ class EidolonConfig:
             ("drive_increase_per_tick", reproduction.drive_increase_per_tick),
             ("minimum_drive_to_mate", reproduction.minimum_drive_to_mate),
             ("conception_probability", reproduction.conception_probability),
+            ("mate_seeking_probability", reproduction.mate_seeking_probability),
         ):
             if (
                 not _is_finite_number(value)

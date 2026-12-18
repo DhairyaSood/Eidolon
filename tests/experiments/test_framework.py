@@ -125,7 +125,7 @@ def test_runtime_override_creates_controlled_difference_without_config_leak() ->
 
     assert (
         CONFIG.vegetation.global_food_growth_multiplier
-        == 1.0
+        == original
     )
 
     assert (
