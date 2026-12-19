@@ -27,7 +27,7 @@ def _is_finite_number(value: object) -> bool:
 
 @dataclass
 class RunConfig:
-    seed: int = 372
+    seed: int = 1078
     render_fps: int = 60
     base_simulation_ticks_per_second: float = 5.0
     simulation_speed_presets: tuple[int, ...] = (1, 10, 100)
@@ -35,8 +35,8 @@ class RunConfig:
 
 @dataclass
 class WorldConfig:
-    width: int = 100
-    height: int = 50
+    width: int = 56
+    height: int = 56
 
 
 @dataclass(frozen=True)
@@ -139,6 +139,7 @@ class VegetationConfig:
     global_food_growth_multiplier: float = 1.5
     global_initial_food_multiplier: float = 1.0
     global_decoration_density_multiplier: float = 1.0
+    flora_spread_probability: float = 0.01
     biome_base_density: dict[Biome, float] = field(
         default_factory=lambda: {
             Biome.FOREST: 0.70,
@@ -189,6 +190,11 @@ class VegetationConfig:
                 "cannot be negative."
             )
 
+        if not 0.0 <= self.flora_spread_probability <= 1.0:
+            raise ValueError(
+                "vegetation.flora_spread_probability must be in [0, 1]."
+            )
+
         for biome, density in self.biome_base_density.items():
             if not 0.0 <= density <= 1.0:
                 raise ValueError(
@@ -201,7 +207,7 @@ class VegetationConfig:
 class PopulationConfig:
     """Population-level initialization settings."""
 
-    initial_agent_spawn_probability: float = 0.07
+    initial_agent_spawn_probability: float = 0.4
     initial_population_limit: int | None = None
     starting_energy: float = 100.0
     starting_hunger: float = 0.0

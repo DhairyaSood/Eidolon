@@ -23,7 +23,8 @@ dist/
 .DS_Store
 Thumbs.db
 
-code_docs
-
 todo
 AGENTS.md
+.cline
+.github
+.clinerules

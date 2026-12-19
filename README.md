@@ -28,6 +28,7 @@ Implemented systems currently include:
 - Weighted flora selection
 - Initial food generation
 - Runtime food regeneration and consumption
+- **Flora spreading to adjacent suitable tiles (biome-aware, probability-based)**
 - Environment-aware decoration generation
 - Basic autonomous agent movement and wandering
 - Basic perception and food-target selection
@@ -396,7 +397,7 @@ The current agent model is intentionally simple and will be expanded substantial
 
 ## Runtime Food System
 
-The runtime FoodSystem is responsible for changing food after world generation.
+The runtime FoodSystem is responsible for changing food and flora after world generation.
 
 It currently supports:
 
@@ -428,6 +429,27 @@ For example:
 
 This prevents resources from becoming negative and provides the foundation for future competition between agents.
 
+### Flora Spreading
+
+Flora can spread to adjacent tiles each tick:
+
+    Source flora
+         ↓
+    Check 8 neighbors for suitable empty tiles
+         ↓
+    Biome/temperature/moisture suitability check
+         ↓
+    Probability roll (configurable per-tick chance)
+         ↓
+    New flora established with inherited properties
+
+- Spreading respects biome suitability rules (temperature, moisture ranges)
+- Tiles with existing flora or decorations cannot be colonized
+- Water biome tiles are excluded
+- New flora starts with a random initial food fill within the species' configured range
+- Spread probability is configurable via `vegetation.flora_spread_probability` (default 0.01/tick)
+- Uses a dedicated independent RNG stream for deterministic reproducibility
+
 ---
 
 ## Determinism
@@ -455,26 +477,61 @@ This will become increasingly important when investigating emergent behavior.
 Tests are organized by the system they validate.
 
     tests/
+    ├── agents/
+    │   ├── test_agent.py
+    │   ├── test_identity.py
+    │   ├── test_inheritance.py
+    │   ├── test_mutation.py
+    │   ├── test_phenotype.py
+    │   ├── test_physiology.py
+    │   └── test_reproduction.py
+    │
+    ├── config/
+    │   └── test_config.py
+    │
+    ├── debug/
+    │   └── test_biomes.py
+    │
+    ├── experiments/
+    │   ├── test_framework.py
+    │   ├── test_reproduction_checkpoint.py
+    │   └── test_reproduction_metrics.py
+    │
     ├── generation/
-    │   ├── test_noise.py
-    │   ├── test_world_generation.py
-    │   ├── test_vegetation_density.py
-    │   ├── test_flora_suitability.py
+    │   ├── test_biome_classifier.py
+    │   ├── test_decoration_generation.py
+    │   ├── test_decoration_selection.py
+    │   ├── test_decoration_suitability.py
+    │   ├── test_default_population.py
     │   ├── test_flora_selection.py
+    │   ├── test_flora_suitability.py
     │   ├── test_food_generation.py
     │   ├── test_initial_food.py
-    │   ├── test_decoration_suitability.py
-    │   ├── test_decoration_selection.py
-    │   └── test_decoration_generation.py
+    │   ├── test_noise.py
+    │   ├── test_vegetation_density.py
+    │   └── test_world_generation.py
     │
-    ├── simulation/
-    │   ├── test_food_system.py
-    │   ├── test_simulation_headless.py
-    │   ├── test_simulation_determinism.py
-    │   └── test_resource_pressure.py
+    ├── interface/
+    │   ├── test_inspector.py
+    │   ├── test_timeline.py
+    │   └── test_zoom_controls.py
     │
-    └── debug/
-        └── test_biomes.py
+    ├── rendering/
+    │   ├── test_agent_renderer.py
+    │   ├── test_ascii_map.py
+    │   └── test_reproduction_display.py
+    │
+    └── simulation/
+        ├── test_default_reproduction.py
+        ├── test_food_system.py
+        ├── test_mate_seeking.py
+        ├── test_natural_mortality.py
+        ├── test_occupancy_index.py
+        ├── test_reproduction_integration.py
+        ├── test_resource_pressure.py
+        ├── test_simulation_determinism.py
+        ├── test_simulation_headless.py
+        └── test_starvation_mortality.py
 
 The current tests cover areas such as:
 
@@ -488,10 +545,17 @@ The current tests cover areas such as:
 - Decoration generation
 - Food growth
 - Food consumption
+- Flora spreading and biome constraints
+- Agent needs, phenotype, inheritance, mutation
+- Sexual reproduction and mate-seeking behavior
+- Mortality (infant, random, old-age, starvation)
 - Simulation invariants
 - Deterministic simulation state
 - Resource pressure at different population levels
 - Headless simulation performance
+- Experiment checkpoints and metrics
+- Interface components (inspector, timeline, zoom)
+- Rendering layers and ASCII map
 
 Headless tests are particularly useful because they allow long simulations to be run without the rendering loop.
 
@@ -630,8 +694,7 @@ Important limitations of the current implementation include:
 - There is no seasonal simulation yet.
 - There is no wind or atmospheric model.
 - Rivers, lakes, erosion, and water flow are not simulated.
-- Flora does not yet reproduce or spread.
-- Flora does not yet have a full lifecycle or death mechanism.
+- **Flora does not yet have a full lifecycle or death mechanism (plants persist indefinitely once established).**
 - Flowers are currently only decorations.
 - Decorations currently occupy their own tile rather than using multiple render layers.
 - Agents have a very simple needs model.

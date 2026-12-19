@@ -22,6 +22,7 @@ from eidolon.core.population_lifecycle import PopulationLifecycle
 REPRODUCTION_RNG_SEED_OFFSET = 4
 MUTATION_RNG_SEED_OFFSET = 5
 MORTALITY_RNG_SEED_OFFSET = 6
+FLORA_SPREAD_RNG_SEED_OFFSET = 7
 
 
 class Simulation:
@@ -46,6 +47,7 @@ class Simulation:
         next_agent_id: int | None = None,
         population_lifecycle: PopulationLifecycle | None = None,
         mortality_rng: random.Random | None = None,
+        flora_spread_rng: random.Random | None = None,
     ):
         self.world = world
         self.agents = agents
@@ -78,6 +80,11 @@ class Simulation:
             if mortality_rng is not None
             else random.Random(runtime_seed + MORTALITY_RNG_SEED_OFFSET)
         )
+        self.flora_spread_rng = (
+            flora_spread_rng
+            if flora_spread_rng is not None
+            else random.Random(runtime_seed + FLORA_SPREAD_RNG_SEED_OFFSET)
+        )
         self.reproduction_system = ReproductionSystem()
         initial_population = sum(
             1 for agent in agents if agent.alive
@@ -103,7 +110,7 @@ class Simulation:
             list[Agent],
         ] | None = None
 
-        self.food_system = FoodSystem(self.config)
+        self.food_system = FoodSystem(self.config, rng=self.flora_spread_rng)
 
         for agent in self.agents:
             agent.config = self.config
@@ -115,6 +122,8 @@ class Simulation:
             self.world,
             delta_time=1.0,
         )
+
+        self.food_system.spread(self.world)
 
         self.update_all_agents()
         self.run_reproduction_pass()
