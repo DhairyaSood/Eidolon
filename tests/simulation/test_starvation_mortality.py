@@ -8,6 +8,7 @@ from eidolon.agents.phenotype import Phenotype
 from eidolon.agents.sex import Sex
 from eidolon.config import CONFIG
 from eidolon.core.clock import SimulationClock
+from eidolon.core.rng import RngStreams
 from eidolon.core.simulation import Simulation
 from eidolon.world.position import Position
 from eidolon.world.world import World
@@ -39,13 +40,16 @@ def _starved_simulation(
         config=config,
         energy=0.0,
     )
+    rng_streams = RngStreams(123)
+    # Replace the mortality stream with a deterministic one for testing
+    rng_streams._streams["mortality"] = random.Random(1)
     simulation = Simulation(
         world=World(3, 3),
         agents=[agent],
         clock=SimulationClock(),
         seed=123,
         config=config,
-        mortality_rng=random.Random(1),
+        rng_streams=rng_streams,
     )
     return simulation, agent
 

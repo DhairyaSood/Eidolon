@@ -9,6 +9,7 @@ from typing import Any, Iterable
 
 from eidolon.config import CONFIG, EidolonConfig, config_to_dict
 from eidolon.core.clock import SimulationClock
+from eidolon.core.rng import RngStreams, RngStreamName
 from eidolon.core.simulation import Simulation
 from eidolon.generation.agent_generator import AgentGenerator
 from eidolon.generation.decoration_generator import DecorationGenerator
@@ -229,10 +230,13 @@ def build_initial_simulation(
     resolved_seed = config.run.seed if seed is None else seed
     config.run.seed = resolved_seed
 
+    # Use named RNG streams for generation phase
+    rng_streams = RngStreams(resolved_seed)
+
     world = WorldGenerator(seed=resolved_seed, config=config).generate_world()
-    food_rng = random.Random(resolved_seed + 1)
-    decoration_rng = random.Random(resolved_seed + 2)
-    agent_rng = random.Random(resolved_seed + 3)
+    food_rng = rng_streams.get(RngStreamName.FOOD_GEN)
+    decoration_rng = rng_streams.get(RngStreamName.DECORATION_GEN)
+    agent_rng = rng_streams.get(RngStreamName.AGENT_GEN)
 
     FoodGenerator(rng=food_rng, config=config).populate(world)
     DecorationGenerator(rng=decoration_rng).populate(world)
@@ -244,4 +248,5 @@ def build_initial_simulation(
         clock=SimulationClock(),
         seed=resolved_seed,
         config=config,
+        rng_streams=rng_streams,
     )

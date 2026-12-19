@@ -4,7 +4,7 @@ import copy
 import random
 from collections import deque
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Dict
 
 from eidolon.agents.agent import Agent
 from eidolon.agents.agent_factory import AgentFactory
@@ -13,11 +13,12 @@ from eidolon.agents.phenotype import Phenotype
 from eidolon.config import EidolonConfig
 from eidolon.core.clock import SimulationClock
 from eidolon.core.population_lifecycle import PopulationLifecycle
+from eidolon.core.rng import RngStreams
 from eidolon.core.simulation import Simulation
 from eidolon.world.position import Position
 
 
-CHECKPOINT_SCHEMA_VERSION = 5
+CHECKPOINT_SCHEMA_VERSION = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,15 +44,12 @@ class Checkpoint:
     world_state: Any
     agents: tuple[AgentState, ...]
     tick: int
-    rng_state: object
+    rng_states: Dict[str, object]  # All RNG stream states by name
     scenario_id: str
     config_fingerprint: str
-    reproduction_rng_state: object | None = None
-    mutation_rng_state: object | None = None
     next_agent_id: int | None = None
     population_lifecycle: PopulationLifecycle | None = None
     schema_version: int = CHECKPOINT_SCHEMA_VERSION
-    mortality_rng_state: object | None = None
 
     @classmethod
     def capture(
@@ -110,24 +108,18 @@ class Checkpoint:
             for agent in simulation.agents
         )
 
+        # Capture all RNG stream states by name
+        rng_states = simulation.rng_streams.get_all_states()
+
         return cls(
             world_state=copy.deepcopy(
                 simulation.world
             ),
             agents=agents,
             tick=simulation.clock.tick,
-            rng_state=copy.deepcopy(
-                simulation.random.getstate()
-            ),
-            reproduction_rng_state=copy.deepcopy(
-                simulation.reproduction_rng.getstate()
-            ),
-            mutation_rng_state=copy.deepcopy(
-                simulation.mutation_rng.getstate()
-            ),
-            mortality_rng_state=copy.deepcopy(
-                simulation.mortality_rng.getstate()
-            ),
+            rng_states=rng_states,
+            scenario_id=scenario_id,
+            config_fingerprint=config_fingerprint,
             next_agent_id=int(
                 simulation.next_agent_id
             ),
@@ -146,8 +138,6 @@ class Checkpoint:
                     simulation.population_lifecycle.mutation_events
                 ),
             ),
-            scenario_id=scenario_id,
-            config_fingerprint=config_fingerprint,
         )
 
     def restore(
@@ -242,31 +232,9 @@ class Checkpoint:
             for state in self.agents
         ]
 
-        rng = random.Random()
-        rng.setstate(
-            copy.deepcopy(self.rng_state)
-        )
-        reproduction_rng = random.Random()
-        if self.reproduction_rng_state is not None:
-            reproduction_rng.setstate(
-                copy.deepcopy(
-                    self.reproduction_rng_state
-                )
-            )
-        mutation_rng = random.Random()
-        if self.mutation_rng_state is not None:
-            mutation_rng.setstate(
-                copy.deepcopy(
-                    self.mutation_rng_state
-                )
-            )
-        mortality_rng = random.Random()
-        if self.mortality_rng_state is not None:
-            mortality_rng.setstate(
-                copy.deepcopy(
-                    self.mortality_rng_state
-                )
-            )
+        # Restore all RNG streams from checkpoint
+        rng_streams = RngStreams(config.run.seed)
+        rng_streams.set_all_states(self.rng_states)
 
         lifecycle = (
             copy.deepcopy(
@@ -285,10 +253,7 @@ class Checkpoint:
             clock=clock,
             seed=config.run.seed,
             config=config,
-            rng=rng,
-            reproduction_rng=reproduction_rng,
-            mutation_rng=mutation_rng,
-            mortality_rng=mortality_rng,
+            rng_streams=rng_streams,
             next_agent_id=self.next_agent_id,
             population_lifecycle=lifecycle,
         )

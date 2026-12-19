@@ -1,6 +1,7 @@
 import random
 
 from eidolon.core.clock import SimulationClock
+from eidolon.core.rng import RngStreams, RngStreamName
 from eidolon.core.simulation import Simulation
 from eidolon.generation.agent_generator import AgentGenerator
 from eidolon.generation.decoration_generator import DecorationGenerator
@@ -18,21 +19,23 @@ def create_simulation(
     seed: int,
     spawn_probability: float,
 ) -> Simulation:
+    rng_streams = RngStreams(seed)
+
     world = WorldGenerator(seed).generate_world(
         WORLD_WIDTH,
         WORLD_HEIGHT,
     )
 
     FoodGenerator(
-        random.Random(seed + 1)
+        rng_streams.get(RngStreamName.FOOD_GEN)
     ).populate(world)
 
     DecorationGenerator(
-        random.Random(seed + 2)
+        rng_streams.get(RngStreamName.DECORATION_GEN)
     ).populate(world)
 
     agents = AgentGenerator(
-        random.Random(seed + 3)
+        rng_streams.get(RngStreamName.AGENT_GEN)
     ).populate(
         world,
         agent_spawn_probability=spawn_probability,
@@ -43,6 +46,7 @@ def create_simulation(
         agents=agents,
         clock=SimulationClock(),
         seed=seed,
+        rng_streams=rng_streams,
     )
 
 

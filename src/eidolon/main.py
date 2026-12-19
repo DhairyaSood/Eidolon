@@ -5,6 +5,7 @@ import pygame
 
 from eidolon.config import CONFIG, EidolonConfig
 from eidolon.core.clock import SimulationClock
+from eidolon.core.rng import RngStreams, RngStreamName
 from eidolon.core.simulation import Simulation
 from eidolon.experiments.checkpoint import Checkpoint
 from eidolon.experiments.scenario import config_fingerprint
@@ -71,12 +72,15 @@ def _branch_timeline_history(
 def main() -> None:
     CONFIG.validate()
 
+    # Use named RNG streams for generation phase
+    rng_streams = RngStreams(CONFIG.run.seed)
+
     world_generator = WorldGenerator(seed=CONFIG.run.seed, config=CONFIG)
     world = world_generator.generate_world()
 
-    food_rng = random.Random(CONFIG.run.seed + 1)
-    decoration_rng = random.Random(CONFIG.run.seed + 2)
-    agent_rng = random.Random(CONFIG.run.seed + 3)
+    food_rng = rng_streams.get(RngStreamName.FOOD_GEN)
+    decoration_rng = rng_streams.get(RngStreamName.DECORATION_GEN)
+    agent_rng = rng_streams.get(RngStreamName.AGENT_GEN)
 
     FoodGenerator(rng=food_rng, config=CONFIG).populate(world=world)
     DecorationGenerator(rng=decoration_rng).populate(world=world)
@@ -89,6 +93,7 @@ def main() -> None:
         clock=SimulationClock(),
         seed=CONFIG.run.seed,
         config=CONFIG,
+        rng_streams=rng_streams,
     )
     timeline_checkpoints: deque[Checkpoint] = deque(
         [_capture_timeline_checkpoint(simulation)],

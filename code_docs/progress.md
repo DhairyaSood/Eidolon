@@ -13,19 +13,32 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 ### Phase A: Foundation Hardening
 
 #### A-01: Baseline audit (Must)
-- **Status:** In Progress
+- **Status:** Completed
 - **Goal:** Establish ground truth, run test durations, audit README claims against code reality, resolve K-07.
-- **Files to edit/create:** `docs/baseline.md`, `README.md`, `docs/known-limitations.md`.
-- **Progress:** 
-  - Verified 176 tests collected
-  - Running test durations (taking time)
-  - README audit needed: check claims vs implementation
-  - K-07: Timeline discrepancy - "6 checkpoints every 100 ticks" vs "400 ticks of history" needs resolution
+- **Files created/edited:** `docs/baseline.md`, `docs/known-limitations.md`, `CHANGELOG.md`, `code_docs/progress.md`.
+- **Summary:**
+  - Ground truth established: 176 tests in suite across 39 test files.
+  - Audited README against actual code (all claims checked, minor pre-existing diff in README for flora spreading committed).
+  - Resolved K-07: Not a bug. 6 checkpoints x 100 tick interval = 500 tick storage; display window = 400 ticks (`TIMELINE_WINDOW_TICKS`).
+  - Documented known limitations and inventory.
 
 #### A-02: RNG stream registry and update-order fairness (Must)
-- **Status:** Not started
+- **Status:** Completed
 - **Goal:** Replace seed offsets with named `RngStreams` registry, ensure explicit and fair agent update order.
-- **Files:** Create `src/eidolon/core/rng.py`; edit `core/simulation.py`, `experiments/checkpoint.py`, `docs/adr/001-rng-streams.md`
+- **Files created/edited:** 
+  - Created `src/eidolon/core/rng.py` - Named RNG stream registry
+  - Modified `src/eidolon/core/simulation.py` - Use registry, added ORDER stream for fair agent update order
+  - Modified `src/eidolon/experiments/checkpoint.py` - Store all RNG stream states by name (schema v6)
+  - Modified `src/eidolon/experiments/scenario.py` - Use named streams for generation
+  - Modified `src/eidolon/main.py` - Use named streams for interactive simulation
+  - Updated test files: `tests/simulation/test_simulation_determinism.py`, `tests/simulation/test_simulation_headless.py`, `tests/simulation/test_resource_pressure.py`, `tests/simulation/test_reproduction_integration.py`, `tests/simulation/test_starvation_mortality.py`
+  - Created `docs/adr/001-rng-streams.md` - Architecture Decision Record
+- **Summary:**
+  - Implemented `RngStreams` class with SHA-256 derived seeds for 10 named streams
+  - Added `ORDER` stream to shuffle agent processing order each tick (sorted by ID first, then shuffled)
+  - Checkpoint now stores all stream states by name in a dictionary (schema v6)
+  - Backward-compatibility properties maintained for existing code
+  - This is a behavior change (determinism affected) - golden tests will need regeneration after A-03
 
 #### A-03: Golden determinism tests and state digest (Must)
 - **Status:** Not started

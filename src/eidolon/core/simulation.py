@@ -13,16 +13,11 @@ from eidolon.ai.perception import find_visible_food
 from eidolon.config import CONFIG, EidolonConfig
 from eidolon.core.clock import SimulationClock
 from eidolon.core.food_system import FoodSystem
+from eidolon.core.rng import RngStreams, RngStreamName
 from eidolon.world.geometry import MOVEMENT_DIRECTIONS
 from eidolon.world.position import Position
 from eidolon.world.world import World
 from eidolon.core.population_lifecycle import PopulationLifecycle
-
-
-REPRODUCTION_RNG_SEED_OFFSET = 4
-MUTATION_RNG_SEED_OFFSET = 5
-MORTALITY_RNG_SEED_OFFSET = 6
-FLORA_SPREAD_RNG_SEED_OFFSET = 7
 
 
 class Simulation:
@@ -41,13 +36,9 @@ class Simulation:
         clock: SimulationClock,
         seed: int | None = None,
         config: EidolonConfig | None = None,
-        rng: random.Random | None = None,
-        reproduction_rng: random.Random | None = None,
-        mutation_rng: random.Random | None = None,
+        rng_streams: RngStreams | None = None,
         next_agent_id: int | None = None,
         population_lifecycle: PopulationLifecycle | None = None,
-        mortality_rng: random.Random | None = None,
-        flora_spread_rng: random.Random | None = None,
     ):
         self.world = world
         self.agents = agents
@@ -60,31 +51,12 @@ class Simulation:
             else seed
         )
 
-        self.random = (
-            rng
-            if rng is not None
-            else random.Random(runtime_seed)
-        )
-        self.reproduction_rng = (
-            reproduction_rng
-            if reproduction_rng is not None
-            else random.Random(runtime_seed + REPRODUCTION_RNG_SEED_OFFSET)
-        )
-        self.mutation_rng = (
-            mutation_rng
-            if mutation_rng is not None
-            else random.Random(runtime_seed + MUTATION_RNG_SEED_OFFSET)
-        )
-        self.mortality_rng = (
-            mortality_rng
-            if mortality_rng is not None
-            else random.Random(runtime_seed + MORTALITY_RNG_SEED_OFFSET)
-        )
-        self.flora_spread_rng = (
-            flora_spread_rng
-            if flora_spread_rng is not None
-            else random.Random(runtime_seed + FLORA_SPREAD_RNG_SEED_OFFSET)
-        )
+        # Initialize or restore RNG streams
+        if rng_streams is not None:
+            self.rng_streams = rng_streams
+        else:
+            self.rng_streams = RngStreams(runtime_seed)
+
         self.reproduction_system = ReproductionSystem()
         initial_population = sum(
             1 for agent in agents if agent.alive
@@ -110,10 +82,32 @@ class Simulation:
             list[Agent],
         ] | None = None
 
-        self.food_system = FoodSystem(self.config, rng=self.flora_spread_rng)
+        # Use flora_spread stream for food system
+        self.food_system = FoodSystem(self.config, rng=self.rng_streams.get(RngStreamName.FLORA_SPREAD))
 
         for agent in self.agents:
             agent.config = self.config
+
+    # Backward-compatibility properties for existing code
+    @property
+    def random(self) -> random.Random:
+        return self.rng_streams.get(RngStreamName.GENERAL)
+
+    @property
+    def reproduction_rng(self) -> random.Random:
+        return self.rng_streams.get(RngStreamName.REPRODUCTION)
+
+    @property
+    def mutation_rng(self) -> random.Random:
+        return self.rng_streams.get(RngStreamName.MUTATION)
+
+    @property
+    def mortality_rng(self) -> random.Random:
+        return self.rng_streams.get(RngStreamName.MORTALITY)
+
+    @property
+    def flora_spread_rng(self) -> random.Random:
+        return self.rng_streams.get(RngStreamName.FLORA_SPREAD)
 
     def step(self) -> None:
         """Advance the simulation by one tick."""
@@ -157,7 +151,12 @@ class Simulation:
         return result
 
     def update_all_agents(self) -> None:
-        """Update every living agent for the current tick."""
+        """Update every living agent for the current tick.
+
+        Agents are processed in a deterministic but fair order:
+        first sorted by agent ID, then shuffled using the ORDER RNG stream
+        to prevent any systematic advantage for agents with lower IDs.
+        """
 
         self._occupancy_index = {}
         for agent in self.agents:
@@ -167,8 +166,16 @@ class Simulation:
                     [],
                 ).append(agent)
 
+        # Build sorted list of living agents by ID for deterministic base order
+        living_agents = [a for a in self.agents if a.alive]
+        living_agents.sort(key=lambda a: a.id)
+
+        # Shuffle using ORDER stream for fairness
+        order_rng = self.rng_streams.get(RngStreamName.ORDER)
+        order_rng.shuffle(living_agents)
+
         try:
-            for agent in self.agents:
+            for agent in living_agents:
                 self.update_agent(agent)
         finally:
             self._occupancy_index = None

@@ -9,6 +9,7 @@ from eidolon.agents.phenotype import Phenotype
 from eidolon.agents.sex import Sex
 from eidolon.config import CONFIG
 from eidolon.core.clock import SimulationClock
+from eidolon.core.rng import RngStreams
 from eidolon.core.simulation import Simulation
 from eidolon.world.position import Position
 from eidolon.world.world import World
@@ -58,12 +59,14 @@ def test_reproduction_runs_after_agent_updates_and_newborn_skips_tick() -> None:
         ),
     )
     female, male = _adjacent_agents(config)
+    rng_streams = RngStreams(123)
     simulation = Simulation(
         world=World(4, 4),
         agents=[female, male],
         clock=SimulationClock(),
         seed=123,
         config=config,
+        rng_streams=rng_streams,
     )
     simulation.update_all_agents = lambda: None
 
@@ -91,12 +94,14 @@ def test_manual_birth_pass_updates_lifecycle_and_appends_child() -> None:
         ),
     )
     female, male = _adjacent_agents(config)
+    rng_streams = RngStreams(123)
     simulation = Simulation(
         world=World(4, 4),
         agents=[female, male],
         clock=SimulationClock(),
         seed=123,
         config=config,
+        rng_streams=rng_streams,
     )
 
     result = simulation.run_reproduction_pass()
