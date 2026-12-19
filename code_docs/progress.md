@@ -41,14 +41,26 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
   - This is a behavior change (determinism affected) - golden tests will need regeneration after A-03
 
 #### A-03: Golden determinism tests and state digest (Must)
-- **Status:** Not started
+- **Status:** Completed
 - **Goal:** Implement `state_digest()` and golden determinism tests.
-- **Files:** Create `src/eidolon/core/digest.py`, `tests/golden/test_determinism.py`, `tests/golden/expected_digests.json`, `scripts/regen_goldens.py`
+- **Files created:**
+  - `src/eidolon/core/digest.py` - SHA-256 state digest function
+  - `tests/golden/test_determinism.py` - Determinism golden tests
+  - `tests/golden/expected_digests.json` - Expected digests for seeds 1, 2, 3 (500 ticks each)
+  - `scripts/regen_goldens.py` - Script to regenerate golden values
+- **Summary:**
+  - Implemented `state_digest()` that computes SHA-256 digest over canonical serialization of simulation state (tick, tiles, agents, RNG streams)
+  - Created golden digest values for seeds 1, 2, 3 running 500 ticks
+  - Test file uses 500 ticks (standard for determinism tests) and verifies digests match stored golden values
+  - The digest captures: tick, all tiles in row-major order (biome|flora|decoration|food|capacity|growth_rate), all agents sorted by ID with full phenotype/identity fields, and all 10 RNG stream states
+
 
 #### A-04: Snapshots to disk (Must)
-- **Status:** Not started
+- **Status:** Completed
 - **Goal:** Save and load full simulation states using gzip-compressed JSON.
 - **Files:** Create `src/eidolon/persistence/snapshot.py`, `tests/persistence/test_snapshot.py`
+- **Summary:** Snapshot persistence implemented with gzip-compressed JSON, schema versioning, config, tick, world layers, agents, RNG states, and event log cursor. Reject unknown schema versions with clear error.
+
 
 #### A-05: Event log (Must)
 - **Status:** Not started
