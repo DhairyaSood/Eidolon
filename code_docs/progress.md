@@ -29,8 +29,8 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 - **Evidence:** Created `src/eidolon/persistence/snapshot.py` with `save_snapshot()` and `load_snapshot()` functions. Created `tests/persistence/test_snapshot.py` with 6 passing tests.
 
 #### A-05: Event log (Must)
-- **Status:** Not started
-- **Evidence:** None.
+- **Status:** Completed
+- **Evidence:** Created `src/eidolon/core/events.py` with Event, EventKind enum, EventLog class. Modified `src/eidolon/core/simulation.py` to log BIRTH and DEATH events. Created `tests/simulation/test_events.py` with 5 passing tests.
 
 #### A-06: Metrics to disk and headless CLI (Must)
 - **Status:** Not started

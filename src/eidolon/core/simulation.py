@@ -12,6 +12,7 @@ from eidolon.ai.decision import choose_food_target
 from eidolon.ai.perception import find_visible_food
 from eidolon.config import CONFIG, EidolonConfig
 from eidolon.core.clock import SimulationClock
+from eidolon.core.events import EventKind
 from eidolon.core.food_system import FoodSystem
 from eidolon.core.rng import RngStreams, RngStreamName
 from eidolon.world.geometry import MOVEMENT_DIRECTIONS
@@ -39,11 +40,13 @@ class Simulation:
         rng_streams: RngStreams | None = None,
         next_agent_id: int | None = None,
         population_lifecycle: PopulationLifecycle | None = None,
+        event_log: Any | None = None,
     ):
         self.world = world
         self.agents = agents
         self.clock = clock
         self.config = config or CONFIG
+        self.event_log = event_log
 
         runtime_seed = (
             self.config.run.seed
@@ -148,6 +151,26 @@ class Simulation:
         self.population_lifecycle.mutation_events += (
             result.mutation_events
         )
+        
+        # Log birth events if event_log is configured
+        if self.event_log is not None:
+            for child in result.offspring:
+                parent_ids = tuple(sorted(
+                    p.id for p in self.agents 
+                    if p.alive and child.id in p.identity.parent_ids if hasattr(p, 'identity')
+                ))
+                # Get parent IDs from child's identity
+                parent_ids = child.identity.parent_ids
+                self.event_log.log(
+                    tick=self.clock.tick,
+                    kind=EventKind.BIRTH,
+                    agent_ids=(child.id,),
+                    position=child.position,
+                    data={
+                        "parent_count": len(parent_ids) if parent_ids else 0,
+                    },
+                )
+        
         return result
 
     def update_all_agents(self) -> None:
@@ -325,6 +348,19 @@ class Simulation:
         agent.age += 1
 
         if self._dies_this_tick(agent):
+            # Determine death kind for event logging
+            death_kind = EventKind.DEATH
+            if agent.energy <= 0.0:
+                death_kind = EventKind.STARVATION
+
+            if self.event_log is not None:
+                self.event_log.log(
+                    tick=self.clock.tick,
+                    kind=death_kind,
+                    agent_ids=(agent.id,),
+                    position=agent.position,
+                )
+
             agent.alive = False
             self._remove_from_occupancy_index(agent)
             return
