@@ -25,8 +25,8 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 - **Evidence:** `src/eidolon/core/digest.py`, `tests/golden/test_determinism.py` implemented.
 
 #### A-04: Snapshots to disk (Must)
-- **Status:** Not started
-- **Evidence:** None.
+- **Status:** Completed
+- **Evidence:** Created `src/eidolon/persistence/snapshot.py` with `save_snapshot()` and `load_snapshot()` functions. Created `tests/persistence/test_snapshot.py` with 6 passing tests.
 
 #### A-05: Event log (Must)
 - **Status:** Not started
