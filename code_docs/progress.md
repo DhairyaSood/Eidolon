@@ -18,11 +18,11 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 
 #### A-02: RNG stream registry and update-order fairness (Must)
 - **Status:** Completed
-- **Evidence:** `src/eidolon/core/rng.py`, `src/eidolon/core/simulation.py` implemented.
+- **Evidence:** `src/eidolon/core/rng.py`, `src/eidolon/core/simulation.py` implemented. Commit: 698f7be.
 
 #### A-03: Golden determinism tests and state digest (Must)
 - **Status:** Completed
-- **Evidence:** `src/eidolon/core/digest.py` updated to include `next_agent_id` and `population_lifecycle` state. `tests/golden/expected_digests.json` regenerated with new digest format.
+- **Evidence:** `src/eidolon/core/digest.py` updated to include `next_agent_id` and `population_lifecycle` state. `tests/golden/expected_digests.json` regenerated with new digest format. Commit: 698f7be.
 
 #### A-04: Snapshots to disk (Must)
 - **Status:** Completed
