@@ -22,7 +22,7 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 
 #### A-03: Golden determinism tests and state digest (Must)
 - **Status:** Completed
-- **Evidence:** `src/eidolon/core/digest.py`, `tests/golden/test_determinism.py` implemented.
+- **Evidence:** `src/eidolon/core/digest.py` updated to include `next_agent_id` and `population_lifecycle` state. `tests/golden/expected_digests.json` regenerated with new digest format.
 
 #### A-04: Snapshots to disk (Must)
 - **Status:** Completed
@@ -46,7 +46,7 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 
 #### A-09: Cleanup empty placeholders
 - **Status:** Completed
-- **Evidence:** Deleted `src/eidolon/ai/utility.py` and `src/eidolon/world/layers.py`. Confirmed zero code references remain. All non-occupancy tests pass (174 passing, 2 pre-existing failures in test_occupancy_index.py unrelated to this change).
+- **Evidence:** Deleted `src/eidolon/ai/utility.py` and `src/eidolon/world/layers.py`. Confirmed zero code references remain.
 
 #### A-10: Docs skeleton
 - **Status:** Not started

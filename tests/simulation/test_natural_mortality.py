@@ -1,13 +1,12 @@
-import random
 from dataclasses import replace
 
-from eidolon.agents.agent import Agent
 from eidolon.agents.agent_factory import AgentFactory
 from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.phenotype import Phenotype
 from eidolon.agents.sex import Sex
 from eidolon.config import CONFIG, MortalityConfig
 from eidolon.core.clock import SimulationClock
+from eidolon.core.rng import RngStreams
 from eidolon.core.simulation import Simulation
 from eidolon.world.position import Position
 from eidolon.world.world import World
@@ -21,7 +20,7 @@ def _simulation(
     drive_increase_per_tick: float = 0.005,
     energy: float = 100.0,
     hunger: float = 0.0,
-) -> tuple[Simulation, Agent]:
+):
     config = replace(
         CONFIG,
         mortality=mortality,
@@ -35,6 +34,7 @@ def _simulation(
             drive_increase_per_tick=drive_increase_per_tick,
         ),
     )
+    rng_streams = RngStreams(123)
     agent = AgentFactory.create(
         identity=AgentIdentity(agent_id=1),
         position=Position(1, 1),
@@ -50,7 +50,7 @@ def _simulation(
         clock=SimulationClock(),
         seed=123,
         config=config,
-        mortality_rng=random.Random(1),
+        rng_streams=rng_streams,
     )
     return simulation, agent
 
