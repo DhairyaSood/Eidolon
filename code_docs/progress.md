@@ -34,7 +34,7 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 
 #### A-06: Metrics to disk and headless CLI (Must)
 - **Status:** Completed
-- **Evidence:** Fixed `src/eidolon/run.py` to write metrics, events, and snapshots. Added `deaths` counter to `PopulationLifecycle`. Fixed checkpoint restoration test and reproduction test bounds. Added CLI tests: `test_cli_writes_output_files` and `test_cli_same_invocation_gives_identical_metrics`. Tests: 191 passed in 258.56s. Commit: 4eb1e74.
+- **Evidence:** Fixed `src/eidolon/run.py` to write metrics, events, and snapshots. Added `deaths` counter to `PopulationLifecycle`. Fixed checkpoint restoration test and reproduction test bounds. Added CLI tests: `test_cli_writes_output_files` and `test_cli_same_invocation_gives_identical_metrics`. Tests: 191 passed in 258.56s. Commit: fde4824.
 
 #### A-07: Continuous integration (Must)
 - **Status:** Completed
