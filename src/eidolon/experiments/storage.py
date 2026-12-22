@@ -1,4 +1,4 @@
-"""Storage for experiment metrics and results.
+"""Experiment storage: save and load experiment results.
 
 Provides classes and functions for saving and loading experiment results,
 including metrics, events, and snapshots.
