@@ -41,16 +41,16 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 - **Evidence:** `.github/workflows/ci.yml` implemented.
 
 #### A-08: Linting and Type Checking
-- **Status:** Not started
-- **Evidence:** None.
+- **Status:** Completed
+- **Evidence:** Configured ruff with rules E, F, I, B, UP in `pyproject.toml`. Fixed linting issues in source and test files. Tests: 191 passed. Commit: 133e18d.
 
 #### A-09: Cleanup empty placeholders
 - **Status:** Completed
 - **Evidence:** Deleted `src/eidolon/ai/utility.py` and `src/eidolon/world/layers.py`. Confirmed zero code references remain.
 
 #### A-10: Docs skeleton
-- **Status:** Not started
-- **Evidence:** None.
+- **Status:** Completed
+- **Evidence:** Created `docs/architecture.md` with layered diagram. Copied `docs/known-limitations.md` from `code_docs/`. Commit: 133e18d.
 
 #### A-11: System registry and tick order
 - **Status:** Not started
