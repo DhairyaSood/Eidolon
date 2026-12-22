@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import gzip
 import json
-import random
 from collections import deque
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import fields, is_dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Any, get_args, get_origin, get_type_hints
@@ -28,7 +27,6 @@ from eidolon.world.biome import Biome
 from eidolon.world.decoration import DecorationType
 from eidolon.world.flora import FloraType
 from eidolon.world.position import Position
-from eidolon.world.tile import Tile
 from eidolon.world.world import World
 
 

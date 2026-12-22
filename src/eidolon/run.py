@@ -14,13 +14,10 @@ from __future__ import annotations
 
 import argparse
 import csv
-import gzip
 import json
-import sys
 from pathlib import Path
 
 from eidolon.config import EidolonConfig, config_to_dict
-from eidolon.experiments.checkpoint import Checkpoint
 from eidolon.experiments.scenario import build_initial_simulation
 from eidolon.persistence.snapshot import save_snapshot
 
