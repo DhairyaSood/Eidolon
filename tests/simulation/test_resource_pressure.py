@@ -1,7 +1,5 @@
-import random
-
 from eidolon.core.clock import SimulationClock
-from eidolon.core.rng import RngStreams, RngStreamName
+from eidolon.core.rng import RngStreamName, RngStreams
 from eidolon.core.simulation import Simulation
 from eidolon.generation.agent_generator import AgentGenerator
 from eidolon.generation.decoration_generator import DecorationGenerator

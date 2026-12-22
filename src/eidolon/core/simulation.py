@@ -12,13 +12,13 @@ from eidolon.ai.decision import choose_food_target
 from eidolon.ai.perception import find_visible_food
 from eidolon.config import CONFIG, EidolonConfig
 from eidolon.core.clock import SimulationClock
-from eidolon.core.events import EventKind
+from eidolon.core.events import EventKind, EventLog
 from eidolon.core.food_system import FoodSystem
-from eidolon.core.rng import RngStreams, RngStreamName
+from eidolon.core.population_lifecycle import PopulationLifecycle
+from eidolon.core.rng import RngStreamName, RngStreams
 from eidolon.world.geometry import MOVEMENT_DIRECTIONS
 from eidolon.world.position import Position
 from eidolon.world.world import World
-from eidolon.core.population_lifecycle import PopulationLifecycle
 
 
 class Simulation:
@@ -40,7 +40,7 @@ class Simulation:
         rng_streams: RngStreams | None = None,
         next_agent_id: int | None = None,
         population_lifecycle: PopulationLifecycle | None = None,
-        event_log: Any | None = None,
+        event_log: EventLog | None = None,
     ):
         self.world = world
         self.agents = agents

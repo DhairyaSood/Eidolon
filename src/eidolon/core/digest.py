@@ -10,8 +10,6 @@ import hashlib
 from typing import Any
 
 from eidolon.core.simulation import Simulation
-from eidolon.world.position import Position
-from eidolon.world.tile import Tile
 
 
 def _float_to_hex(f: float) -> str:
@@ -33,11 +31,11 @@ def state_digest(simulation: Simulation) -> str:
     # Include next_agent_id
     hasher.update(f"next_id:{simulation.next_agent_id};".encode())
     # Include population lifecycle state
-    l = simulation.population_lifecycle
-    hasher.update(f"births:{l.births};".encode())
-    hasher.update(f"reproduction_attempts:{l.reproduction_attempts};".encode())
-    hasher.update(f"successful_matings:{l.successful_matings};".encode())
-    hasher.update(f"mutation_events:{l.mutation_events};".encode())
+    lifecycle = simulation.population_lifecycle
+    hasher.update(f"births:{lifecycle.births};".encode())
+    hasher.update(f"reproduction_attempts:{lifecycle.reproduction_attempts};".encode())
+    hasher.update(f"successful_matings:{lifecycle.successful_matings};".encode())
+    hasher.update(f"mutation_events:{lifecycle.mutation_events};".encode())
     # Include world tiles
     for row in simulation.world.tiles:
         for tile in row:

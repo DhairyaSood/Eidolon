@@ -180,7 +180,7 @@ def main() -> int:
 
     try:
         return run_experiment(args.experiment)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(
             f"Experiment failed: "
             f"{type(exc).__name__}: {exc}",

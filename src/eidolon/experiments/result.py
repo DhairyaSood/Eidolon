@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from eidolon.config import EidolonConfig, config_to_dict
 from eidolon.experiments.metrics import MetricSample
 
 
-class RunStatus(str, Enum):
+class RunStatus(StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"
@@ -50,7 +50,7 @@ class RunResult:
         exc: BaseException,
         initial_state_summary: dict[str, Any] | None = None,
         metric_series: dict[str, tuple[MetricSample, ...]] | None = None,
-    ) -> "RunResult":
+    ) -> RunResult:
         return cls(
             experiment_id=experiment_id,
             scenario_id=scenario_id,

@@ -6,8 +6,9 @@ from experiments.definitions.independent_replication import (
 )
 from experiments.definitions.sexual_reproduction import EXPERIMENTS
 
+
 __all__ = [
+    "EXPERIMENTS",
     "FOOD_GROWTH",
     "INDEPENDENT_REPLICATION",
-    "EXPERIMENTS",
 ]

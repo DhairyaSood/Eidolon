@@ -393,17 +393,12 @@ def test_failed_run_does_not_destroy_successful_runs() -> None:
 # CLI tests for A-06
 import io
 import json
-import os
 import sys
-import tempfile
 from pathlib import Path
-
-from eidolon.config import EidolonConfig
 
 
 def test_cli_writes_output_files(tmp_path: Path) -> None:
     """CLI end-to-end test: verify output files exist and parse."""
-    import argparse
     from eidolon.run import main as cli_main
     
     # Create a minimal test output directory
@@ -463,7 +458,6 @@ def test_cli_writes_output_files(tmp_path: Path) -> None:
 
 def test_cli_same_invocation_gives_identical_metrics(tmp_path: Path) -> None:
     """CLI test: same invocation gives identical metrics.csv."""
-    import argparse
     from eidolon.run import main as cli_main
     
     def run_cli(out_dir: Path) -> bytes:

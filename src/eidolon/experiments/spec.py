@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
+
 
 if TYPE_CHECKING:
     from eidolon.experiments.scenario import Scenario
 
 
-class InitializationMode(str, Enum):
+class InitializationMode(StrEnum):
     SHARED_CHECKPOINT = "shared_checkpoint"
     INDEPENDENT_INITIALIZATION = "independent_initialization"
 
