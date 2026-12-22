@@ -620,6 +620,16 @@ Run the headless simulation:
 
     python tests/simulation/test_simulation_headless.py
 
+Run the CLI directly:
+
+    python -m eidolon.run --seed 42 --ticks 1000 --out results/run1
+
+Run the test suite:
+
+    python -m pytest tests -q
+
+Current test count: 191 passing tests.
+
 Run the determinism test:
 
     python tests/simulation/test_simulation_determinism.py
@@ -804,7 +814,18 @@ The same principle applies to increasingly complex biological and social systems
 
 Eidolon is an active work in progress.
 
-The current implementation represents the environment and basic resource simulation foundation, not the final simulation.
+The current implementation represents Phase A (Foundation Hardening) of the build.
+
+Baseline: Python 3.11.9, 191 passing tests.
+
+Key completed systems:
+- Deterministic procedural world generation (Perlin noise)
+- Environment-aware flora and food placement with spreading
+- Autonomous agents with needs (hunger, energy, age)
+- Sexual reproduction with lineage tracking
+- Event logging with ring buffer and optional disk sink
+- Snapshot persistence with gzip-compressed JSON
+- Headless simulation CLI (`python -m eidolon.run`)
 
 The long-term goal is a world that can run for extended periods and produce complex behavior from the interaction of relatively simple underlying rules.
 
