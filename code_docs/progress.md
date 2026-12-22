@@ -3,7 +3,7 @@
 This file tracks progress through the **Eidolon Master Build Guide**, recording completed tasks, changes made, tests run, and active statuses.
 
 ## Current Project Status
-- **Baseline:** Python 3.11.9, pytest 9.1.1, 176 passing tests.
+- **Baseline:** Python 3.11.9, pytest 9.1.1, 191 passing tests.
 - **Current Phase:** Phase A: Foundation hardening (Sprint 1)
 
 ---
