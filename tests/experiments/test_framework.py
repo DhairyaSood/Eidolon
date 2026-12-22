@@ -388,3 +388,116 @@ def test_failed_run_does_not_destroy_successful_runs() -> None:
         results.results[1].status
         is RunStatus.FAILED
     )
+
+
+# CLI tests for A-06
+import io
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+from eidolon.config import EidolonConfig
+
+
+def test_cli_writes_output_files(tmp_path: Path) -> None:
+    """CLI end-to-end test: verify output files exist and parse."""
+    import argparse
+    from eidolon.run import main as cli_main
+    
+    # Create a minimal test output directory
+    out_dir = tmp_path / "test_run"
+    
+    # Mock sys.argv for the CLI
+    old_argv = sys.argv
+    old_stdout = sys.stdout
+    
+    try:
+        sys.argv = [
+            "eidolon.run",
+            "--seed", "42",
+            "--ticks", "50",
+            "--out", str(out_dir),
+            "--sample-every", "10",
+        ]
+        sys.stdout = io.StringIO()
+        cli_main()
+    finally:
+        sys.argv = old_argv
+        sys.stdout = old_stdout
+    
+    # Verify output files exist
+    assert (out_dir / "config.json").exists()
+    assert (out_dir / "metrics.csv").exists()
+    assert (out_dir / "events.jsonl").exists()
+    assert (out_dir / "final_snapshot.json.gz").exists()
+    assert (out_dir / "summary.json").exists()
+    
+    # Verify config.json is valid JSON
+    with open(out_dir / "config.json") as f:
+        config = json.load(f)
+    assert "run" in config
+    assert "world" in config
+    
+    # Verify metrics.csv has headers and data
+    with open(out_dir / "metrics.csv") as f:
+        lines = f.readlines()
+    assert len(lines) > 1  # Header + at least one data row
+    
+    # Verify events.jsonl is valid JSON lines
+    with open(out_dir / "events.jsonl") as f:
+        for line in f:
+            if line.strip():
+                event = json.loads(line)
+                assert "tick" in event or "kind" in event
+    
+    # Verify summary.json has required fields
+    with open(out_dir / "summary.json") as f:
+        summary = json.load(f)
+    assert "final_tick" in summary
+    assert "final_population" in summary
+    assert "total_births" in summary
+    assert "total_deaths" in summary
+
+
+def test_cli_same_invocation_gives_identical_metrics(tmp_path: Path) -> None:
+    """CLI test: same invocation gives identical metrics.csv."""
+    import argparse
+    from eidolon.run import main as cli_main
+    
+    def run_cli(out_dir: Path) -> bytes:
+        old_argv = sys.argv
+        old_stdout = sys.stdout
+        try:
+            sys.argv = [
+                "eidolon.run",
+                "--seed", "123",
+                "--ticks", "30",
+                "--out", str(out_dir),
+                "--sample-every", "5",
+            ]
+            sys.stdout = io.StringIO()
+            cli_main()
+        finally:
+            sys.argv = old_argv
+            sys.stdout = old_stdout
+        
+        with open(out_dir / "metrics.csv", "rb") as f:
+            return f.read()
+    
+    # First run
+    run1_dir = tmp_path / "run1"
+    metrics1 = run_cli(run1_dir)
+    
+    # Second run with same seed
+    run2_dir = tmp_path / "run2"
+    metrics2 = run_cli(run2_dir)
+    
+    # Metrics should be identical
+    assert metrics1 == metrics2
+    
+    # Verify final tick matches expected
+    with open(run2_dir / "summary.json") as f:
+        summary = json.load(f)
+    assert summary["final_tick"] == 30
