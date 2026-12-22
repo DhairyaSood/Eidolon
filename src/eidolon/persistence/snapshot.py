@@ -182,6 +182,7 @@ def save_snapshot(simulation: Simulation, path: str | Path) -> None:
         "population_lifecycle": {
             "initial_population": lifecycle.initial_population,
             "births": lifecycle.births,
+            "deaths": lifecycle.deaths,
             "reproduction_attempts": lifecycle.reproduction_attempts,
             "successful_matings": lifecycle.successful_matings,
             "mutation_events": lifecycle.mutation_events,
@@ -330,6 +331,7 @@ def load_snapshot(path: str | Path) -> Simulation:
     population_lifecycle = PopulationLifecycle(
         initial_population=lifecycle_data["initial_population"],
         births=lifecycle_data["births"],
+        deaths=lifecycle_data.get("deaths", 0),
         reproduction_attempts=lifecycle_data["reproduction_attempts"],
         successful_matings=lifecycle_data["successful_matings"],
         mutation_events=lifecycle_data["mutation_events"],

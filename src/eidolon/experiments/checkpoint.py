@@ -128,6 +128,7 @@ class Checkpoint:
                     simulation.population_lifecycle.initial_population
                 ),
                 births=simulation.population_lifecycle.births,
+                deaths=simulation.population_lifecycle.deaths,
                 reproduction_attempts=(
                     simulation.population_lifecycle.reproduction_attempts
                 ),

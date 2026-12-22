@@ -69,6 +69,14 @@ def test_determinism_golden_digest():
 def test_checkpoint_restoration_preserves_digest():
     """Verify that checkpoint round-trip preserves state digest."""
     seed = 1
+    
+    # Run uninterrupted to 500 ticks
+    uninterrupted = create_simulation(seed)
+    for _ in range(TOTAL_TICKS):
+        uninterrupted.step()
+    final_digest = state_digest(uninterrupted)
+    
+    # Run to 100, checkpoint, restore, continue to 500
     simulation = create_simulation(seed)
     for _ in range(100):
         simulation.step()
@@ -77,8 +85,8 @@ def test_checkpoint_restoration_preserves_digest():
     checkpoint = Checkpoint.capture(simulation, scenario_id="test", config_fingerprint="test")
     
     restored = checkpoint.restore(simulation.config)
-    for _ in range(400):
+    for _ in range(400):  # 100 + 400 = 500
         restored.step()
     
-    # Both should produce same digest at same tick
-    assert state_digest(simulation) == state_digest(restored)
+    # Restored simulation should match uninterrupted digest at same tick
+    assert state_digest(restored) == final_digest

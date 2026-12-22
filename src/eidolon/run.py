@@ -1,6 +1,6 @@
 """Run experiments and simulations without the UI, keeping results.
 
-Usage: python -m eidolon.run --seed 1 --ticks 5000 --config configs/default.toml --out results/run1 --sample-every 10
+Usage: python -m eidolon.run --seed 1 --ticks 5000 --config configs/default.toml --out results/run1 --sample-every 10 --override vegetation.flora_spread_probability=0.02
 
 Output folder holds:
 - config.json   : full configuration dict
@@ -16,18 +16,13 @@ import argparse
 import csv
 import gzip
 import json
-import os
 import sys
 from pathlib import Path
 
-import numpy as np
-
-from eidolon.config import EidolonConfig
-from eidolon.core.simulation import Simulation
-from eidolon.core.clock import SimulationClock
-from eidolon.core.rng import RngStreams
+from eidolon.config import EidolonConfig, config_to_dict
 from eidolon.experiments.checkpoint import Checkpoint
-from eidolon.experiments.scenario import build_initial_simulation, config_fingerprint
+from eidolon.experiments.scenario import build_initial_simulation
+from eidolon.persistence.snapshot import save_snapshot
 
 
 def parse_args() -> argparse.Namespace:
@@ -44,9 +39,12 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     
-    # Load config
+    # Build config
     config = EidolonConfig()
-    config.load(args.config)
+    
+    # Note: TOML config loading not yet implemented - using defaults
+    if args.config:
+        print(f"Warning: TOML config loading not implemented, using defaults. Config file: {args.config}")
     
     # Apply overrides
     for override in args.override:
@@ -68,7 +66,6 @@ def main() -> None:
     
     # Build initial simulation
     sim = build_initial_simulation(config, seed=args.seed)
-    sim.rng_streams = RngStreams(args.seed)
     
     # Run simulation
     metrics = {
@@ -76,12 +73,24 @@ def main() -> None:
         "population": [],
         "total_food": [],
         "avg_energy": [],
+        "births": [],
+        "deaths": [],
     }
     
     event_log = []
     
     for tick in range(args.ticks):
         sim.step()
+        
+        # Record events from simulation's event log if available
+        if sim.event_log is not None:
+            for event in list(sim.event_log.events):
+                event_log.append({
+                    "tick": event.tick,
+                    "kind": event.kind.value,
+                    "agent_ids": list(event.agent_ids),
+                    "position": {"x": event.position.x, "y": event.position.y} if event.position else None,
+                })
         
         # Sample metrics
         if sim.clock.tick % args.sample_every == 0:
@@ -90,16 +99,12 @@ def main() -> None:
             metrics["total_food"].append(sum(tile.food for row in sim.world.tiles for tile in row))
             alive_agents = [a for a in sim.agents if a.alive]
             metrics["avg_energy"].append(sum(a.energy for a in alive_agents) / len(alive_agents) if alive_agents else 0.0)
-        
-        # Record events
-        event_log.append({
-            "tick": sim.clock.tick,
-            "kind": "step",
-        })
+            metrics["births"].append(sim.population_lifecycle.births)
+            metrics["deaths"].append(sim.population_lifecycle.deaths)
     
     # Save configuration
     with open(out_dir / "config.json", "w") as f:
-        json.dump(config.__dict__, f, indent=2, default=str)
+        json.dump(config_to_dict(config), f, indent=2)
     
     # Save metrics
     with open(out_dir / "metrics.csv", "w", newline="") as f:
@@ -112,28 +117,8 @@ def main() -> None:
         for event in event_log:
             f.write(json.dumps(event) + "\n")
     
-    # Save final snapshot
-    # Note: full snapshot would need checkpoint, simplified here
-    snapshot_data = {
-        "tick": sim.clock.tick,
-        "config": config.__dict__,
-        "world": {
-            "width": sim.world.width,
-            "height": sim.world.height,
-        },
-        "agents": [
-            {
-                "id": a.id,
-                "x": a.position.x,
-                "y": a.position.y,
-                "energy": float(a.energy),
-                "alive": a.alive,
-            }
-            for a in sim.agents
-        ],
-    }
-    with gzip.open(out_dir / "final_snapshot.json.gz", "wt") as f:
-        json.dump(snapshot_data, f)
+    # Save final snapshot using the snapshot module
+    save_snapshot(sim, out_dir / "final_snapshot.json.gz")
     
     # Save summary
     summary = {

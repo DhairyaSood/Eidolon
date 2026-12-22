@@ -361,6 +361,7 @@ class Simulation:
                     position=agent.position,
                 )
 
+            self.population_lifecycle.deaths += 1
             agent.alive = False
             self._remove_from_occupancy_index(agent)
             return
