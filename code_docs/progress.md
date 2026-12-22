@@ -33,8 +33,8 @@ This file tracks progress through the **Eidolon Master Build Guide**, recording 
 - **Evidence:** Created `src/eidolon/core/events.py` with Event, EventKind enum, EventLog class. Modified `src/eidolon/core/simulation.py` to log BIRTH and DEATH events. Created `tests/simulation/test_events.py` with 5 passing tests.
 
 #### A-06: Metrics to disk and headless CLI (Must)
-- **Status:** Not started
-- **Evidence:** None.
+- **Status:** Completed
+- **Evidence:** Fixed `src/eidolon/run.py` to write metrics, events, and snapshots. Added `deaths` counter to `PopulationLifecycle`. Fixed checkpoint restoration test and reproduction test bounds. Tests: 189 passed in 254.13s. Commit: 4eb1e74.
 
 #### A-07: Continuous integration (Must)
 - **Status:** Completed
