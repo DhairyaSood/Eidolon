@@ -3,20 +3,20 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import random
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 from eidolon.config import CONFIG, EidolonConfig, config_to_dict
 from eidolon.core.clock import SimulationClock
-from eidolon.core.rng import RngStreams, RngStreamName
+from eidolon.core.rng import RngStreamName, RngStreams
 from eidolon.core.simulation import Simulation
+from eidolon.experiments.checkpoint import Checkpoint
+from eidolon.experiments.spec import ConfigOverride
 from eidolon.generation.agent_generator import AgentGenerator
 from eidolon.generation.decoration_generator import DecorationGenerator
 from eidolon.generation.food_generator import FoodGenerator
 from eidolon.generation.world_generator import WorldGenerator
-from eidolon.experiments.checkpoint import Checkpoint
-from eidolon.experiments.spec import ConfigOverride
 
 
 _INITIALIZATION_ALLOWED_PREFIXES = (
@@ -29,6 +29,7 @@ _INITIALIZATION_ALLOWED_PREFIXES = (
     "vegetation.biome_base_density",
     "population.initial_agent_spawn_probability",
     "population.initial_population_limit",
+    "population.initial_agent_count",
     "population.starting_energy",
     "population.starting_hunger",
     "population.starting_age",
@@ -65,7 +66,7 @@ class Scenario:
         config: EidolonConfig | None = None,
         seed: int | None = None,
         metadata: dict[str, Any] | None = None,
-    ) -> "Scenario":
+    ) -> Scenario:
         base = copy.deepcopy(config or CONFIG)
         resolved_seed = base.run.seed if seed is None else seed
         base.run.seed = resolved_seed
@@ -115,9 +116,7 @@ def classify_override(path: str) -> str:
             or normalized == "phenotype.female_birth_probability"
         ):
             return "initialization"
-        if (
-            ".mutation_" in normalized
-        ):
+        if ".mutation_" in normalized:
             return "runtime"
         raise ValueError(
             f"configuration path '{normalized}' is not a supported phenotype override."
@@ -178,13 +177,17 @@ def _validate_override_value(old: object, new: object, path: str) -> None:
     if old is None or new is None:
         return
     if isinstance(old, bool) != isinstance(new, bool):
-        raise ValueError(f"configuration override '{path}' changes a boolean field type.")
+        raise ValueError(
+            f"configuration override '{path}' changes a boolean field type."
+        )
     if isinstance(old, (int, float)) and not isinstance(old, bool):
         if not isinstance(new, (int, float)) or isinstance(new, bool):
-            raise ValueError(f"configuration override '{path}' requires a numeric value.")
+            raise TypeError(
+                f"configuration override '{path}' requires a numeric value."
+            )
         return
     if not isinstance(new, type(old)):
-        raise ValueError(
+        raise TypeError(
             f"configuration override '{path}' requires a value of type {type(old).__name__}."
         )
 

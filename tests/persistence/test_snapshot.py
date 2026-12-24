@@ -6,19 +6,25 @@ import os
 import sys
 import tempfile
 
+
 sys.path.insert(0, ".")
 
 import pytest
 
-from eidolon.core.digest import state_digest
-from eidolon.core.rng import RngStreams, RngStreamName
-from eidolon.core.simulation import Simulation
 from eidolon.core.clock import SimulationClock
+from eidolon.core.digest import state_digest
+from eidolon.core.rng import RngStreamName, RngStreams
+from eidolon.core.simulation import Simulation
 from eidolon.generation.agent_generator import AgentGenerator
 from eidolon.generation.decoration_generator import DecorationGenerator
 from eidolon.generation.food_generator import FoodGenerator
 from eidolon.generation.world_generator import WorldGenerator
-from eidolon.persistence.snapshot import load_snapshot, save_snapshot, SNAPSHOT_SCHEMA_VERSION
+from eidolon.persistence.snapshot import (
+    SNAPSHOT_SCHEMA_VERSION,
+    load_snapshot,
+    save_snapshot,
+)
+
 
 WORLD_WIDTH = 60
 WORLD_HEIGHT = 40

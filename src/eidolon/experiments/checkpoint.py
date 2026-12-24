@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import copy
-import random
 from collections import deque
 from dataclasses import dataclass
-from typing import Any, Dict
+from typing import Any
 
-from eidolon.agents.agent import Agent
 from eidolon.agents.agent_factory import AgentFactory
 from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.phenotype import Phenotype
@@ -44,7 +42,7 @@ class Checkpoint:
     world_state: Any
     agents: tuple[AgentState, ...]
     tick: int
-    rng_states: Dict[str, object]  # All RNG stream states by name
+    rng_states: dict[str, object]  # All RNG stream states by name
     scenario_id: str
     config_fingerprint: str
     next_agent_id: int | None = None
@@ -58,7 +56,7 @@ class Checkpoint:
         *,
         scenario_id: str,
         config_fingerprint: str,
-    ) -> "Checkpoint":
+    ) -> Checkpoint:
         """Capture the complete restorable simulation state."""
 
         agents = tuple(

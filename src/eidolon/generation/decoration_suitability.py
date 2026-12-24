@@ -1,6 +1,6 @@
 from eidolon.generation.decoration_rules import (
-    DecorationRule,
     DECORATION_RULES,
+    DecorationRule,
 )
 from eidolon.world.tile import Tile
 

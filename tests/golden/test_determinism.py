@@ -1,16 +1,18 @@
 import json
 import sys
-import pytest
+
+
 sys.path.insert(0, ".")
 
-from eidolon.core.digest import state_digest
-from eidolon.core.rng import RngStreams, RngStreamName
 from eidolon.core.clock import SimulationClock
+from eidolon.core.digest import state_digest
+from eidolon.core.rng import RngStreamName, RngStreams
 from eidolon.core.simulation import Simulation
 from eidolon.generation.agent_generator import AgentGenerator
 from eidolon.generation.decoration_generator import DecorationGenerator
 from eidolon.generation.food_generator import FoodGenerator
 from eidolon.generation.world_generator import WorldGenerator
+
 
 EXPECTED_DIGESTS_FILE = "tests/golden/expected_digests.json"
 
@@ -53,7 +55,7 @@ def create_simulation(seed: int) -> Simulation:
 
 
 def test_determinism_golden_digest():
-    with open(EXPECTED_DIGESTS_FILE, "r") as f:
+    with open(EXPECTED_DIGESTS_FILE) as f:
         expected_digests = json.load(f)
 
     seeds = [1, 2, 3]

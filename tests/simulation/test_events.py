@@ -5,9 +5,9 @@ import os
 import sys
 import tempfile
 
+
 sys.path.insert(0, ".")
 
-import pytest
 
 from eidolon.core.events import Event, EventKind, EventLog
 from eidolon.world.position import Position
@@ -63,7 +63,7 @@ def test_disk_sink_writes_json_lines():
 
         assert os.path.exists(sink_path)
 
-        with open(sink_path, "r", encoding="utf-8") as f:
+        with open(sink_path, encoding="utf-8") as f:
             lines = [json.loads(line) for line in f]
 
         assert len(lines) == 2

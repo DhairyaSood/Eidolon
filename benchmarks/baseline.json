@@ -1,0 +1,64 @@
+{
+  "baseline_56x56_200": {
+    "description": "Baseline: 200 agents on 56x56 world",
+    "warmup_ticks": 50,
+    "measured_ticks": 100,
+    "warmup_tps": 6.0,
+    "measured_tps": 4.0,
+    "ms_per_tick_measured": 250.0,
+    "peak_memory_mb": 2.6,
+    "world_width": 56,
+    "world_height": 56,
+    "initial_agent_count": 200,
+    "final_agent_count": 186,
+    "tick_timing": {
+      "grow": 3.5,
+      "spread": 62.0,
+      "agent_update": 148.0,
+      "reproduction": 22.0,
+      "total": 236.0
+    }
+  },
+  "scale_128x128_1000": {
+    "description": "Target: 1000 agents on 128x128 at 100 ticks/sec or better",
+    "warmup_ticks": 300,
+    "measured_ticks": 500,
+    "warmup_tps": null,
+    "measured_tps": null,
+    "ms_per_tick_measured": null,
+    "peak_memory_mb": null,
+    "world_width": 128,
+    "world_height": 128,
+    "initial_agent_count": 1000,
+    "final_agent_count": null,
+    "tick_timing": null
+  },
+  "scale_256x256_5000": {
+    "description": "Mid target: 5000 agents on 256x256 at 30 ticks/sec or better",
+    "warmup_ticks": 300,
+    "measured_ticks": 500,
+    "warmup_tps": null,
+    "measured_tps": null,
+    "ms_per_tick_measured": null,
+    "peak_memory_mb": null,
+    "world_width": 256,
+    "world_height": 256,
+    "initial_agent_count": 5000,
+    "final_agent_count": null,
+    "tick_timing": null
+  },
+  "scale_384x384_10000": {
+    "description": "Stretch target: 10000 agents on 384x384 at 10 ticks/sec or better",
+    "warmup_ticks": 200,
+    "measured_ticks": 300,
+    "warmup_tps": null,
+    "measured_tps": null,
+    "ms_per_tick_measured": null,
+    "peak_memory_mb": null,
+    "world_width": 384,
+    "world_height": 384,
+    "initial_agent_count": 10000,
+    "final_agent_count": null,
+    "tick_timing": null
+  }
+}

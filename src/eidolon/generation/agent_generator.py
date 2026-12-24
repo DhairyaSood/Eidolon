@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from random import Random
 
-from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.agent import Agent
 from eidolon.agents.agent_factory import AgentFactory
+from eidolon.agents.identity import AgentIdentity
 from eidolon.agents.phenotype_factory import PhenotypeFactory
 from eidolon.config import CONFIG, EidolonConfig
 from eidolon.world.position import Position
@@ -48,21 +48,26 @@ class AgentGenerator:
     ) -> list[Agent]:
         """Populate a world with initial agents."""
 
-        spawn_probability = (
-            self.config.population.initial_agent_spawn_probability
-            if agent_spawn_probability is None
-            else agent_spawn_probability
-        )
-
-        if not 0.0 <= spawn_probability <= 1.0:
-            raise ValueError(
-                "agent_spawn_probability must be between 0 and 1."
+        # If initial_agent_count is set, it takes precedence over spawn_probability
+        if initial_agent_count := self.config.population.initial_agent_count:
+            spawn_probability = 1.0  # Will be limited by initial_agent_count
+            population_limit = initial_agent_count
+        else:
+            spawn_probability = (
+                self.config.population.initial_agent_spawn_probability
+                if agent_spawn_probability is None
+                else agent_spawn_probability
             )
 
-        if population_limit is None:
-            population_limit = (
-                self.config.population.initial_population_limit
-            )
+            if not 0.0 <= spawn_probability <= 1.0:
+                raise ValueError(
+                    "agent_spawn_probability must be between 0 and 1."
+                )
+
+            if population_limit is None:
+                population_limit = (
+                    self.config.population.initial_population_limit
+                )
 
         if (
             population_limit is not None

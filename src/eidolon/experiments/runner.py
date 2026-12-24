@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
 
+from eidolon.config import config_to_dict
 from eidolon.core.simulation import Simulation
 from eidolon.experiments.checkpoint import Checkpoint
-from eidolon.experiments.metrics import MetricRegistry, MetricSampler, default_metric_registry
+from eidolon.experiments.metrics import (
+    MetricRegistry,
+    MetricSampler,
+    default_metric_registry,
+)
 from eidolon.experiments.result import ExperimentResult, RunResult, RunStatus
 from eidolon.experiments.scenario import (
     Scenario,
@@ -15,7 +19,6 @@ from eidolon.experiments.scenario import (
     resolve_run_config,
 )
 from eidolon.experiments.spec import ExperimentSpec, InitializationMode, RunSpec
-from eidolon.config import config_to_dict
 
 
 @dataclass(frozen=True)
@@ -144,7 +147,7 @@ class ExperimentRunner:
                 metadata=dict(run_spec.metadata),
             )
 
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             effective_config = scenario.clone_config()
             try:
                 effective_config = resolve_run_config(
@@ -153,7 +156,7 @@ class ExperimentRunner:
                     run_spec.runtime_overrides,
                     seed=(None if experiment.initialization_mode is InitializationMode.SHARED_CHECKPOINT else seed),
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
             return RunResult.failed(
                 experiment_id=experiment.identifier,

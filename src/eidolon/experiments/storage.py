@@ -10,7 +10,6 @@ import csv
 import gzip
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
 
 
 class RunResult:
@@ -22,8 +21,8 @@ class RunResult:
         seed: int,
         config: dict,
         metrics: dict,
-        events: List[dict],
-        snapshot: Optional[dict] = None,
+        events: list[dict],
+        snapshot: dict | None = None,
     ):
         self.run_id = run_id
         self.seed = seed
@@ -50,8 +49,7 @@ class RunResult:
         
         # Save events
         with open(dir_path / "events.jsonl", "w") as f:
-            for event in self.events:
-                f.write(json.dumps(event) + "\n")
+            f.writelines(json.dumps(event) + "\n" for event in self.events)
         
         # Save snapshot if available
         if self.snapshot is not None:
@@ -70,15 +68,15 @@ class RunResult:
             json.dump(summary, f, indent=2)
     
     @classmethod
-    def load(cls, dir_path: str | Path) -> "RunResult":
+    def load(cls, dir_path: str | Path) -> RunResult:
         """Load a run result from disk."""
         dir_path = Path(dir_path)
         
-        with open(dir_path / "config.json", "r") as f:
+        with open(dir_path / "config.json") as f:
             config = json.load(f)
         
         metrics = {}
-        with open(dir_path / "metrics.csv", "r") as f:
+        with open(dir_path / "metrics.csv") as f:
             reader = csv.reader(f)
             headers = next(reader)
             for row in reader:
@@ -88,7 +86,7 @@ class RunResult:
                     metrics[header].append(float(row[i]) if row[i] else 0.0)
         
         events = []
-        with open(dir_path / "events.jsonl", "r") as f:
+        with open(dir_path / "events.jsonl") as f:
             for line in f:
                 event = json.loads(line.strip())
                 events.append(event)
@@ -130,7 +128,7 @@ def aggregate_results(result_dir: str | Path) -> dict:
     
     for run_dir in result_dir.iterdir():
         if run_dir.is_dir() and (run_dir / "summary.json").exists():
-            with open(run_dir / "summary.json", "r") as f:
+            with open(run_dir / "summary.json") as f:
                 summary = json.load(f)
             
             for key, value in summary.items():

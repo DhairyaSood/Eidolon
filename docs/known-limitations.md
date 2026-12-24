@@ -62,15 +62,15 @@ This document tracks known limitations in the current Eidolon implementation, ca
 | Timeline limited to 400 ticks | ✅ Verified | `TIMELINE_WINDOW_TICKS = 400`; 6 checkpoints at 100-tick intervals |
 | World size limited to 56×56 default | ✅ Verified | Hard-coded in config; limits max agents to ~3,000 (K-05) |
 | One agent per tile (hard occupancy) | ✅ Verified | No stacking; limits population density |
-| Tile objects + Python loops | ✅ Verified | Per-tile and per-agent Python loops; scaling unmeasured (K-06) |
-| RNG streams use seed offsets | ✅ Verified | Fragile; adding streams risks collisions (K-02) |
-| Agent update order undocumented | ✅ Verified | Not explicitly sorted; may give early agents advantage (K-10) |
-| No continuous integration | ✅ Verified | No CI pipeline (K-08) |
+| Tile objects + Python loops | ⚠️ In Progress | Per-tile and per-agent Python loops; B-01 to B-07 addressing scaling |
+| RNG streams use seed offsets | ✅ Verified | Now uses named streams via RngStreams registry (K-02 resolved) |
+| Agent update order undocumented | ✅ Verified | Now uses ORDER stream for fair shuffling by ID (K-010 resolved) |
+| No continuous integration | ✅ Implemented | GitHub Actions CI pipeline (A-07) |
 | Windows-only verified | ✅ Verified | `noise` package may have Linux build issues (K-09) |
 | Empty placeholder files | ✅ Verified | `ai/utility.py`, `world/layers.py` are empty (K-03) |
 | No golden determinism tests | ✅ Verified | Only basic determinism tests exist (A-03) |
-| No benchmark harness | ✅ Verified | Performance unmeasured (B-01) |
-| No headless CLI | ✅ Verified | Must run via pytest or main.py (A-06) |
+| No benchmark harness | ✅ Implemented | Benchmark harness created (B-01) |
+| No headless CLI | ✅ Implemented | CLI at `python -m eidolon.run` (A-06) |
 
 ---
 

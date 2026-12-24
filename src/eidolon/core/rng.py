@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import random
 from dataclasses import dataclass
-from typing import Dict, List
 
 
 class RngStreamName:
@@ -36,7 +35,7 @@ class RngStreamName:
     AGENT_GEN = "agent_gen"          # Initial agent placement
 
     @classmethod
-    def all_streams(cls) -> List[str]:
+    def all_streams(cls) -> list[str]:
         """Return all registered stream names in a fixed order."""
         return [
             cls.GENERAL,
@@ -72,7 +71,7 @@ class RngStreams:
     Streams are saved in checkpoints by name for perfect reproducibility.
     """
 
-    _streams: Dict[str, random.Random]
+    _streams: dict[str, random.Random]
 
     def __init__(self, seed: int):
         """Initialize all registered streams from a master seed."""
@@ -87,11 +86,11 @@ class RngStreams:
             raise KeyError(f"Unknown RNG stream: {name}")
         return self._streams[name]
 
-    def get_all_states(self) -> Dict[str, object]:
+    def get_all_states(self) -> dict[str, object]:
         """Get the internal state of all streams for checkpointing."""
         return {name: rng.getstate() for name, rng in self._streams.items()}
 
-    def set_all_states(self, states: Dict[str, object]) -> None:
+    def set_all_states(self, states: dict[str, object]) -> None:
         """Restore all stream states from a checkpoint."""
         for name, state in states.items():
             if name in self._streams:

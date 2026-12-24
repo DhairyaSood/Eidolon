@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from math import sqrt
 from statistics import mean, median
-from typing import Iterable
 
 from eidolon.experiments.comparison import Comparison
 from eidolon.experiments.result import RunResult, RunStatus

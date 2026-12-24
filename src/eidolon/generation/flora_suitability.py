@@ -1,4 +1,4 @@
-from eidolon.generation.flora_rules import FloraRule, FLORA_RULES
+from eidolon.generation.flora_rules import FLORA_RULES, FloraRule
 from eidolon.world.tile import Tile
 
 

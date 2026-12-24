@@ -5,6 +5,10 @@ import os
 
 import pygame
 
+from eidolon.interface.controls import Controls
+from eidolon.interface.inspector import Inspector
+from eidolon.interface.timeline import Timeline
+from eidolon.interface.ui import UI
 from eidolon.rendering.agent_renderer import (
     HUNGRY,
     JUVENILE,
@@ -16,13 +20,8 @@ from eidolon.rendering.agent_renderer import (
 from eidolon.rendering.camera import Camera
 from eidolon.rendering.overlays import OverlayRenderer
 from eidolon.rendering.renderer import Renderer
-from eidolon.rendering.theme import Fonts, THEME
+from eidolon.rendering.theme import THEME, Fonts
 from eidolon.rendering.world_renderer import WorldRenderer
-
-from eidolon.interface.controls import Controls
-from eidolon.interface.inspector import Inspector
-from eidolon.interface.timeline import Timeline
-from eidolon.interface.ui import UI
 from eidolon.world.biome import Biome
 
 

@@ -1,14 +1,14 @@
-from eidolon.experiments.spec import (
-    ConfigOverride,
-    ExperimentSpec,
-    InitializationMode,
-    RunSpec,
+from eidolon.experiments.analysis import (
+    AnalysisResult,
+    MetricStatistics,
+    analyze_results,
 )
-
-from eidolon.experiments.scenario import Scenario
-
 from eidolon.experiments.checkpoint import Checkpoint
-
+from eidolon.experiments.comparison import (
+    Comparison,
+    MetricComparison,
+    compare_results,
+)
 from eidolon.experiments.metrics import (
     MetricDefinition,
     MetricRegistry,
@@ -16,28 +16,20 @@ from eidolon.experiments.metrics import (
     MetricSampler,
     default_metric_registry,
 )
-
+from eidolon.experiments.reporting import render_report
 from eidolon.experiments.result import (
     ExperimentResult,
     RunResult,
     RunStatus,
 )
-
-from eidolon.experiments.comparison import (
-    Comparison,
-    MetricComparison,
-    compare_results,
-)
-
-from eidolon.experiments.analysis import (
-    AnalysisResult,
-    MetricStatistics,
-    analyze_results,
-)
-
-from eidolon.experiments.reporting import render_report
-
 from eidolon.experiments.runner import ExperimentRunner
+from eidolon.experiments.scenario import Scenario
+from eidolon.experiments.spec import (
+    ConfigOverride,
+    ExperimentSpec,
+    InitializationMode,
+    RunSpec,
+)
 
 
 __all__ = [

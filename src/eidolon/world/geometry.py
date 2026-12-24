@@ -1,5 +1,6 @@
 from eidolon.world.position import Position
 
+
 MOVEMENT_DIRECTIONS = (
     (-1, -1),
     (0, -1),

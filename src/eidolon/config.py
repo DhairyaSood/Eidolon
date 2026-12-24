@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import (
     dataclass,
     field,
@@ -209,6 +208,7 @@ class PopulationConfig:
 
     initial_agent_spawn_probability: float = 0.4
     initial_population_limit: int | None = None
+    initial_agent_count: int | None = None
     starting_energy: float = 100.0
     starting_hunger: float = 0.0
     starting_age: int = 0
