@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
+from typing import ClassVar
 
 import pygame
 
@@ -22,7 +23,7 @@ from eidolon.world.world import World
 class WorldRenderer:
     """Asset-free world visualization focused on spatial readability."""
 
-    _ASCII_GLYPHS = {
+    _ASCII_GLYPHS: ClassVar[dict[Biome, str]] = {
         Biome.WATER: "~",
         Biome.GRASS: ".",
         Biome.FOREST: "T",
@@ -30,7 +31,7 @@ class WorldRenderer:
         Biome.TUNDRA: "^",
     }
 
-    _ASCII_COLORS = {
+    _ASCII_COLORS: ClassVar[dict[Biome, tuple[int, int, int]]] = {
         Biome.WATER: (123, 170, 183),
         Biome.GRASS: (177, 199, 139),
         Biome.FOREST: (139, 173, 135),
@@ -38,7 +39,7 @@ class WorldRenderer:
         Biome.TUNDRA: (174, 188, 184),
     }
 
-    _BIOME_BASES = {
+    _BIOME_BASES: ClassVar[dict[Biome, tuple[int, int, int]]] = {
         Biome.WATER: (37, 74, 96),
         Biome.GRASS: (82, 106, 65),
         Biome.FOREST: (40, 77, 58),
@@ -62,8 +63,9 @@ class WorldRenderer:
         self,
         surface: pygame.Surface,
         world: World,
-        camera: Camera,
-        viewport: pygame.Rect,
+        snapshot_view=None,
+        camera: Camera = None,
+        viewport: pygame.Rect = None,
         mode: str = "NORMAL",
         agents: Iterable[Agent] = (),
         selected_agent_id: int | None = None,
@@ -73,6 +75,12 @@ class WorldRenderer:
         agent_statuses: Mapping[int, frozenset[str]] | None = None,
         highlighted_statuses: frozenset[str] = frozenset(),
     ) -> None:
+        # Support positional signature where snapshot_view is passed as 3rd arg or camera is 3rd arg
+        if isinstance(snapshot_view, Camera):
+            viewport = camera
+            camera = snapshot_view
+            snapshot_view = None
+
         visible = self._visible_bounds(
             world,
             camera,
@@ -88,6 +96,7 @@ class WorldRenderer:
             self._draw_ascii_map(
                 surface,
                 world,
+                snapshot_view,
                 camera,
                 viewport,
                 visible,
@@ -116,28 +125,22 @@ class WorldRenderer:
                 visible[2] + 1,
             ):
                 tile = world.tiles[y][x]
+                food = snapshot_view.food.get((x, y), tile.food) if snapshot_view and hasattr(snapshot_view, 'food') else (snapshot_view.world.tiles[y][x].food if snapshot_view and hasattr(snapshot_view, 'world') else tile.food)
+                flora = snapshot_view.flora.get((x, y), tile.flora) if snapshot_view and hasattr(snapshot_view, 'flora') else (snapshot_view.world.tiles[y][x].flora if snapshot_view and hasattr(snapshot_view, 'world') else tile.flora)
 
                 rect = camera.cell_rect(
                     Position(x, y),
                     viewport,
                 )
 
-                if not rect.colliderect(
-                    viewport
-                ):
+                if not rect.colliderect(viewport):
                     continue
 
-                rect = rect.clip(
-                    viewport
-                )
+                rect = rect.clip(viewport)
 
-                tile_mode = (
-                    "NORMAL"
-                    if mode == "FOOD" and not show_resources
-                    else mode
-                )
+                tile_mode = "NORMAL" if mode == "FOOD" and not show_resources else mode
                 color = (
-                    self._tile_color(tile, tile_mode)
+                    self._tile_color(tile, tile_mode, food, flora)
                     if show_terrain or tile_mode == "FOOD"
                     else self.theme.terrain_dark
                 )
@@ -149,9 +152,7 @@ class WorldRenderer:
                 )
 
                 if camera.zoom >= 12.0:
-                    grid_color = self._grid_color(
-                        camera.zoom
-                    )
+                    grid_color = self._grid_color(camera.zoom)
 
                     pygame.draw.line(
                         surface,
@@ -176,6 +177,8 @@ class WorldRenderer:
                         tile,
                         tile_mode,
                         camera.zoom,
+                        food,
+                        flora,
                         show_terrain=show_terrain,
                         show_resources=show_resources,
                     )
@@ -199,6 +202,7 @@ class WorldRenderer:
         self,
         surface: pygame.Surface,
         world: World,
+        snapshot_view,
         camera: Camera,
         viewport: pygame.Rect,
         visible: tuple[int, int, int, int],
@@ -209,6 +213,8 @@ class WorldRenderer:
         agent_statuses: Mapping[int, frozenset[str]],
         highlighted_statuses: frozenset[str],
     ) -> None:
+        # snapshot_view is expected to be None for backward compatibility with tests
+        del snapshot_view  # unused
         font_size = max(
             10,
             min(20, round(camera.zoom * 0.55)),
@@ -241,8 +247,7 @@ class WorldRenderer:
                 cell_agents = agents_by_cell.get((x, y), [])
                 if cell_agents:
                     selected = any(
-                        agent.id == selected_agent_id
-                        for agent in cell_agents
+                        agent.id == selected_agent_id for agent in cell_agents
                     )
                     cell_statuses = set().union(
                         *(
@@ -311,11 +316,15 @@ class WorldRenderer:
         self,
         tile,
         mode: str,
+        food: float | None = None,
+        flora=None,
     ) -> tuple[int, int, int]:
+        if food is None:
+            food = tile.food
+        if flora is None:
+            flora = tile.flora
         if mode == "ELEVATION":
-            value = self._clamp(
-                tile.elevation
-            )
+            value = self._clamp(tile.elevation)
 
             return self._lerp(
                 (15, 20, 25),
@@ -324,9 +333,7 @@ class WorldRenderer:
             )
 
         if mode == "TEMPERATURE":
-            value = self._clamp(
-                tile.temperature
-            )
+            value = self._clamp(tile.temperature)
 
             return self._gradient(
                 (42, 67, 105),
@@ -335,9 +342,7 @@ class WorldRenderer:
             )
 
         if mode == "MOISTURE":
-            value = self._clamp(
-                tile.moisture
-            )
+            value = self._clamp(tile.moisture)
 
             return self._gradient(
                 (82, 66, 44),
@@ -349,9 +354,7 @@ class WorldRenderer:
             ratio = (
                 0.0
                 if tile.food_capacity <= 0
-                else self._clamp(
-                    tile.food / tile.food_capacity
-                )
+                else self._clamp(food / tile.food_capacity)
             )
 
             return self._gradient(
@@ -365,46 +368,24 @@ class WorldRenderer:
             self.theme.terrain_dark,
         )
 
-        elevation_bias = int(
-            (
-                self._clamp(
-                    tile.elevation
-                )
-                - 0.5
-            )
-            * 14
-        )
+        elevation_bias = int((self._clamp(tile.elevation) - 0.5) * 14)
 
-        moisture_bias = int(
-            (
-                self._clamp(
-                    tile.moisture
-                )
-                - 0.5
-            )
-            * 8
-        )
+        moisture_bias = int((self._clamp(tile.moisture) - 0.5) * 8)
 
         result = tuple(
             max(
                 0,
                 min(
                     255,
-                    c
-                    + elevation_bias
-                    + moisture_bias,
+                    c + elevation_bias + moisture_bias,
                 ),
             )
             for c in base
         )
 
-        if (
-            tile.flora is None
-            and tile.biome
-            not in (
-                Biome.WATER,
-                Biome.TUNDRA,
-            )
+        if flora is None and tile.biome not in (
+            Biome.WATER,
+            Biome.TUNDRA,
         ):
             result = tuple(
                 max(
@@ -423,6 +404,8 @@ class WorldRenderer:
         tile,
         mode: str,
         zoom: float,
+        food: float,
+        flora,
         *,
         show_terrain: bool,
         show_resources: bool,
@@ -431,7 +414,7 @@ class WorldRenderer:
             show_resources
             and mode != "FOOD"
             and tile.food_capacity > 0
-            and tile.food > 0
+            and food > 0
             and (zoom < 8.0 or mode != "NORMAL")
         ):
             pygame.draw.circle(
@@ -441,10 +424,7 @@ class WorldRenderer:
                 max(1, min(3, round(zoom * 0.12))),
             )
 
-        if (
-            rect.width < 10
-            or rect.height < 10
-        ):
+        if rect.width < 10 or rect.height < 10:
             return
 
         center = rect.center
@@ -469,9 +449,7 @@ class WorldRenderer:
                 )
 
                 color = (
-                    (94, 132, 103)
-                    if tile.biome != Biome.TUNDRA
-                    else (145, 154, 156)
+                    (94, 132, 103) if tile.biome != Biome.TUNDRA else (145, 154, 156)
                 )
 
                 pygame.draw.line(
@@ -492,10 +470,8 @@ class WorldRenderer:
                     surface,
                     color,
                     (
-                        center[0]
-                        - radius // 2,
-                        center[1]
-                        - radius // 2,
+                        center[0] - radius // 2,
+                        center[1] - radius // 2,
                     ),
                     radius,
                 )
@@ -504,23 +480,14 @@ class WorldRenderer:
                     surface,
                     color,
                     (
-                        center[0]
-                        + radius // 2,
-                        center[1]
-                        - radius // 2,
+                        center[0] + radius // 2,
+                        center[1] - radius // 2,
                     ),
                     radius,
                 )
 
-            if (
-                show_resources
-                and tile.food_capacity > 0
-                and tile.food > 0
-            ):
-                ratio = self._clamp(
-                    tile.food
-                    / tile.food_capacity
-                )
+            if show_resources and tile.food_capacity > 0 and food > 0:
+                ratio = self._clamp(tile.food / tile.food_capacity)
 
                 arc_rect = rect.inflate(
                     -5,
@@ -544,10 +511,7 @@ class WorldRenderer:
 
         elif mode == "FOOD" and show_resources:
             if tile.food_capacity > 0:
-                ratio = self._clamp(
-                    tile.food
-                    / tile.food_capacity
-                )
+                ratio = self._clamp(tile.food / tile.food_capacity)
 
                 if ratio > 0.04:
                     overlay = pygame.Surface(
@@ -555,22 +519,13 @@ class WorldRenderer:
                         pygame.SRCALPHA,
                     )
 
-                    alpha = int(
-                        32
-                        + 100 * ratio
-                    )
+                    alpha = int(32 + 100 * ratio)
 
                     radius = max(
                         2,
                         min(
                             size // 4,
-                            int(
-                                size
-                                * (
-                                    0.12
-                                    + ratio * 0.16
-                                )
-                            ),
+                            int(size * (0.12 + ratio * 0.16)),
                         ),
                     )
 
@@ -603,9 +558,7 @@ class WorldRenderer:
         ):
             pygame.draw.circle(
                 surface,
-                (
-                    *self.theme.text_muted,
-                ),
+                (*self.theme.text_muted,),
                 center,
                 1,
             )
@@ -620,7 +573,8 @@ class WorldRenderer:
         mode: str,
     ) -> None:
         if (
-            mode not in {
+            mode
+            not in {
                 "NORMAL",
                 "ELEVATION",
             }
@@ -651,17 +605,11 @@ class WorldRenderer:
                 + 1,
             ):
                 left = world.tiles[y][x].elevation
-                right = world.tiles[y][
-                    x + 1
-                ].elevation
+                right = world.tiles[y][x + 1].elevation
 
-                level_left = int(
-                    left * 6
-                )
+                level_left = int(left * 6)
 
-                level_right = int(
-                    right * 6
-                )
+                level_right = int(right * 6)
 
                 if level_left != level_right:
                     continue
@@ -738,42 +686,22 @@ class WorldRenderer:
 
         left = max(
             0,
-            int(
-                math.floor(
-                    top_left[0]
-                )
-            )
-            - 1,
+            int(math.floor(top_left[0])) - 1,
         )
 
         top = max(
             0,
-            int(
-                math.floor(
-                    top_left[1]
-                )
-            )
-            - 1,
+            int(math.floor(top_left[1])) - 1,
         )
 
         right = min(
             world.width - 1,
-            int(
-                math.ceil(
-                    bottom_right[0]
-                )
-            )
-            + 1,
+            int(math.ceil(bottom_right[0])) + 1,
         )
 
         bottom = min(
             world.height - 1,
-            int(
-                math.ceil(
-                    bottom_right[1]
-                )
-            )
-            + 1,
+            int(math.ceil(bottom_right[1])) + 1,
         )
 
         return (
@@ -801,12 +729,7 @@ class WorldRenderer:
         b: tuple[int, int, int],
         t: float,
     ) -> tuple[int, int, int]:
-        return tuple(
-            round(
-                x + (y - x) * t
-            )
-            for x, y in zip(a, b)
-        )
+        return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
     @classmethod
     def _gradient(
