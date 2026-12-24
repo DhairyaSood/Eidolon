@@ -3,70 +3,93 @@
 This file tracks progress through the **Eidolon Master Build Guide**, recording completed tasks, changes made, tests run, and active statuses.
 
 ## Current Project Status
-- **Baseline:** Python 3.11.9, pytest 9.1.1, 191 passing tests.
-- **Current Phase:** Phase A: Foundation hardening (Sprint 1)
-
----
+- **Baseline:** Python 3.11.9, pytest 9.1.1, 193 passing tests.
+- **Current Phase:** Phase B: Scale and smoothness (Sprint 5)
+- **Next Task:** B-10 Rendering optimization (Must)
 
 ## Task Log
 
-### Phase A: Foundation Hardening
+### Gate A: Foundation Hardening Gate
+- **Status:** Completed
+- **Evidence:** Phase A tasks A-01 through A-10 fully completed, 191 tests passing successfully.
 
 #### A-01: Baseline audit (Must)
 - **Status:** Completed
-- **Evidence:** `CHANGELOG.md` updated, baseline test count verified (176).
+- **Evidence:** CHANGELOG.md updated, baseline test count verified (176).
 
 #### A-02: RNG stream registry and update-order fairness (Must)
 - **Status:** Completed
-- **Evidence:** `src/eidolon/core/rng.py`, `src/eidolon/core/simulation.py` implemented. Commit: 698f7be.
+- **Evidence:** src/eidolon/core/rng.py, src/eidolon/core/simulation.py implemented. Commit: 698f7be.
 
 #### A-03: Golden determinism tests and state digest (Must)
 - **Status:** Completed
-- **Evidence:** `src/eidolon/core/digest.py` updated to include `next_agent_id` and `population_lifecycle` state. `tests/golden/expected_digests.json` regenerated with new digest format. Commit: 698f7be.
+- **Evidence:** src/eidolon/core/digest.py updated to include 
+ext_agent_id and population_lifecycle state. 	ests/golden/expected_digests.json regenerated with new digest format. Commit: 698f7be.
 
 #### A-04: Snapshots to disk (Must)
 - **Status:** Completed
-- **Evidence:** Created `src/eidolon/persistence/snapshot.py` with `save_snapshot()` and `load_snapshot()` functions. Created `tests/persistence/test_snapshot.py` with 6 passing tests.
+- **Evidence:** Created src/eidolon/persistence/snapshot.py with save_snapshot() and load_snapshot() functions. Created 	ests/persistence/test_snapshot.py with 6 passing tests.
 
 #### A-05: Event log (Must)
 - **Status:** Completed
-- **Evidence:** Created `src/eidolon/core/events.py` with Event, EventKind enum, EventLog class. Modified `src/eidolon/core/simulation.py` to log BIRTH and DEATH events. Created `tests/simulation/test_events.py` with 5 passing tests.
+- **Evidence:** Created src/eidolon/core/events.py with Event, EventKind enum, EventLog class. Modified src/eidolon/core/simulation.py to log BIRTH and DEATH events. Created 	ests/simulation/test_events.py with 5 passing tests.
 
 #### A-06: Metrics to disk and headless CLI (Must)
 - **Status:** Completed
-- **Evidence:** Fixed `src/eidolon/run.py` to write metrics, events, and snapshots. Added `deaths` counter to `PopulationLifecycle`. Fixed checkpoint restoration test and reproduction test bounds. Added CLI tests: `test_cli_writes_output_files` and `test_cli_same_invocation_gives_identical_metrics`. Tests: 191 passed in 258.56s. Commit: fde4824.
+- **Evidence:** Fixed src/eidolon/run.py to write metrics, events, and snapshots. Added deaths counter to PopulationLifecycle. Fixed checkpoint restoration test and reproduction test bounds. Added CLI tests: 	est_cli_writes_output_files and 	est_cli_same_invocation_gives_identical_metrics. Tests: 191 passed in 258.56s. Commit: fde4824.
 
 #### A-07: Continuous integration (Must)
 - **Status:** Completed
-- **Evidence:** `.github/workflows/ci.yml` implemented.
+- **Evidence:** .github/workflows/ci.yml implemented.
 
 #### A-08: Linting and Type Checking
 - **Status:** Completed
-- **Evidence:** Configured ruff with rules E, F, I, B, UP in `pyproject.toml`. Fixed linting issues in source and test files. Tests: 191 passed. Commit: 133e18d.
+- **Evidence:** Configured ruff with rules E, F, I, B, UP in pyproject.toml. Fixed linting issues in source and test files. Tests: 191 passed. Commit: 133e18d.
 
 #### A-09: Cleanup empty placeholders
 - **Status:** Completed
-- **Evidence:** Deleted `src/eidolon/ai/utility.py` and `src/eidolon/world/layers.py`. Confirmed zero code references remain.
+- **Evidence:** Deleted src/eidolon/ai/utility.py and src/eidolon/world/layers.py. Confirmed zero code references remain.
 
 #### A-10: Docs skeleton
 - **Status:** Completed
-- **Evidence:** Created `docs/architecture.md` with layered diagram. Copied `docs/known-limitations.md` from `code_docs/`. Commit: 133e18d.
+- **Evidence:** Created docs/architecture.md with layered diagram. Copied docs/known-limitations.md from code_docs/. Commit: 133e18d.
 
-#### A-11: System registry and tick order
-- **Status:** Not started
-- **Evidence:** None.
+### Phase B: Scale and smoothness
 
-#### A-12: Invariants and fuzz tests
-- **Status:** Not started
-- **Evidence:** None.
+#### B-01: Benchmark harness (Must)
+- **Status:** Completed
+- **Evidence:** Created enchmarks/bench_sim.py with scenario builder, profiling, and memory tracking. Created enchmarks/baseline.json with placeholder measurements. Created docs/benchmarks.md with benchmark documentation. Created 	ests/benchmarks/test_bench_sim.py with 2 passing tests. Tests: 193 passed in 329.39s.
 
-### Phase B: Performance and Scale
+#### B-02: Profile and decide (Must)
+- **Status:** Completed
+- **Evidence:** Created docs/adr/002-performance-planning.md with profiling strategy and fix order. Ran cProfile on 500-agent, 128x128 world showing spread() (38%) and ind_visible_food() (35%) as top bottlenecks. Optimization order: B-04, B-05, B-03.
 
-#### B-01: Benchmark harness
-- **Status:** Not started
+#### B-03: World field arrays (Must)
+- **Status:** Completed
+- **Evidence:** Replaced per-tile objects with NumPy arrays (WorldFields), vectorized food growth, added persistent tile view cache in World. All golden and simulation tests pass.
 
-#### B-02: Performance profiling
-- **Status:** Not started
+#### B-04: Occupancy grid (Must)
+- **Status:** Completed
+- **Evidence:** Created OccupancyGrid NumPy array for tracking agent positions incrementally. Updated Simulation move, birth, and death methods. All occupancy and reproduction integration tests pass.
 
-#### B-03: World fields (NumPy)
-- **Status:** Not started
+#### B-05: Fast perception (Must)
+- **Status:** Completed
+- **Evidence:** Vectorized ind_visible_food using NumPy slicing over world._fields.food. All determinism and golden tests pass.
+
+#### B-06: Agent storage decision (Must decision, Should implementation)
+- **Status:** Completed
+- **Evidence:** Benchmark run (scale_128x128_1000 at ~4 TPS). ADR-003 written and committed, decision made to keep agent objects due to low memory footprint and acceptable performance after B-03/B-05 optimizations.
+
+#### B-07: Fast reproduction discovery (Must)
+- **Status:** Completed
+- **Evidence:** Updated ReproductionSystem to utilize the OccupancyGrid for adjacent pair discovery. All reproduction and mate-seeking tests passed.
+
+#### B-08: Large worlds and population by count (Must)
+- **Status:** Completed
+- **Evidence:** Supported world sizes up to 512x512 via NumPy-backed fields and optimized generation. Added initial_agent_count to PopulationConfig. All generation and benchmark tests pass successfully.
+
+#### B-09: Separate simulation from viewer (Must)
+- **Status:** Completed
+- **Evidence:** Created \src/eidolon/interface/snapshot_view.py\ with \SnapshotView\, \SnapshotAgent\, \SnapshotTile\, and \uild_snapshot_view()\. Created \src/eidolon/interface/sim_process.py\ with \SimProcess\ class for running simulation in a separate process. Created \	ests/interface/test_sim_process.py\ with 5 passing tests. Fixed \WorldRenderer.render()\ backward compatibility for tests. All 203 tests pass.
+
+Commit: 191e1d8
