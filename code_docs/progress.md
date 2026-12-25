@@ -3,10 +3,9 @@
 This file tracks progress through the **Eidolon Master Build Guide**, recording completed tasks, changes made, tests run, and active statuses.
 
 ## Current Project Status
-- **Baseline:** Python 3.11.9, pytest 9.1.1, 216 passing tests.
-- **Baseline:** Python 3.11.9, pytest 9.1.1, 216 passing tests.
-- **Current Phase:** Phase B: Scale and smoothness (Sprint 5)
-- **Next Task:** B-10 Rendering optimization (Must)
+- **Baseline:** Python 3.11.9, pytest 9.1.1, 231 passing tests.
+- **Current Phase:** Phase C: Living, changing ecology (Sprints 6 and 7)
+- **Next Task:** C-02 Seasons (Must)
 
 ## Task Log
 
@@ -103,3 +102,9 @@ ext_agent_id and population_lifecycle state. 	ests/golden/expected_digests.json 
 #### B-12: Scaling curve (Must)
 - **Status:** Completed
 - **Evidence:** Updated docs/benchmarks.md with scaling curve section showing baseline measurement (200 agents on 56x56 at 4.17 TPS, 240ms/tick, 2.6MB peak memory), subsystem timing breakdown, and scaling targets table for all four scenarios.
+
+## Phase C: Living, changing ecology
+
+#### C-01: Flora lifecycle and death (Must)
+- **Status:** Completed
+- **Evidence:** Added `FloraLifecycleConfig` to config.py with `enabled=False`, `base_death_probability=0.0002`, `unsuitability_multiplier=5.0`. Added `FLORA_DEATH` RNG stream to rng.py. Added `FoodSystem.die()` method called in `Simulation.step()`. Regenerated golden digests (ADR-004). Created `tests/simulation/test_flora_death.py` with 11 passing tests. All 231 tests pass (2 skipped).

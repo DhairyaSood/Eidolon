@@ -24,6 +24,7 @@ class RngStreamName:
     MUTATION = "mutation"            # Trait recombination + mutations
     MORTALITY = "mortality"          # Survival/death probability rolls
     FLORA_SPREAD = "flora_spread"    # Flora spreading probability rolls
+    FLORA_DEATH = "flora_death"      # Flora death probability rolls
 
     # Agent update ordering
     ORDER = "order"                  # Shuffling agent processing order each tick
@@ -43,6 +44,7 @@ class RngStreamName:
             cls.MUTATION,
             cls.MORTALITY,
             cls.FLORA_SPREAD,
+            cls.FLORA_DEATH,
             cls.ORDER,
             cls.WORLD_GEN,
             cls.FOOD_GEN,

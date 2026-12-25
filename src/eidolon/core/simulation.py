@@ -85,8 +85,12 @@ class Simulation:
             list[Agent],
         ] | None = None
 
-        # Use flora_spread stream for food system
-        self.food_system = FoodSystem(self.config, rng=self.rng_streams.get(RngStreamName.FLORA_SPREAD))
+        # Use flora_spread stream for food system spread, flora_death for die
+        self.food_system = FoodSystem(
+            self.config,
+            rng=self.rng_streams.get(RngStreamName.FLORA_SPREAD),
+            death_rng=self.rng_streams.get(RngStreamName.FLORA_DEATH),
+        )
 
         for agent in self.agents:
             agent.config = self.config
@@ -112,6 +116,10 @@ class Simulation:
     def flora_spread_rng(self) -> random.Random:
         return self.rng_streams.get(RngStreamName.FLORA_SPREAD)
 
+    @property
+    def flora_death_rng(self) -> random.Random:
+        return self.rng_streams.get(RngStreamName.FLORA_DEATH)
+
     def step(self) -> None:
         """Advance the simulation by one tick."""
 
@@ -121,6 +129,8 @@ class Simulation:
         )
 
         self.food_system.spread(self.world)
+
+        self.food_system.die(self.world)
 
         self.update_all_agents()
         self.run_reproduction_pass()

@@ -366,6 +366,7 @@ class MortalityConfig:
 class FloraLifecycleConfig:
     """Configuration for flora lifecycle: death and spreading."""
 
+    enabled: bool = False
     base_death_probability: float = 0.0002
     unsuitability_multiplier: float = 5.0
 

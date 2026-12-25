@@ -19,9 +19,11 @@ class FoodSystem:
         self,
         config: EidolonConfig | None = None,
         rng: random.Random | None = None,
+        death_rng: random.Random | None = None,
     ):
         self.config = config or CONFIG
         self.rng = rng or random.Random()
+        self.death_rng = death_rng or random.Random()
 
     def grow(self, world: World, delta_time: float) -> None:
         if delta_time < 0:
@@ -136,3 +138,63 @@ class FoodSystem:
                     target_tile.food_capacity,
                     target_tile.food_capacity * initial_fill,
                 )
+
+    def die(self, world: World) -> dict:
+        """Compute flora death for the current tick.
+
+        For each tile with flora, compute death probability:
+            p = base_death_probability * (1 + unsuitability_multiplier * (1 - suitability))
+        where suitability = get_flora_suitability(tile, rule) for the tile's current climate.
+
+        On death, the tile loses flora and keeps a small food residue (10% of food,
+        capped at 10% of capacity), becoming eligible for spreading.
+
+        Draws one random number per tick in row-major order of flora tiles from the
+        FLORA_DEATH stream. When disabled, returns immediately without consuming
+        any random numbers.
+
+        Returns a dict with event counts: {'flora_deaths': int}.
+        """
+        lifecycle = self.config.flora_lifecycle
+        if not lifecycle.enabled:
+            return {"flora_deaths": 0}
+
+        base_prob = lifecycle.base_death_probability
+        multiplier = lifecycle.unsuitability_multiplier
+
+        total_deaths = 0
+        for y in range(world.height):
+            for x in range(world.width):
+                tile = world.tiles[y][x]
+                if tile.flora is None:
+                    continue
+
+                # Get the flora rule for this tile
+                suitable_rules = get_suitable_flora_rules(tile)
+                source_rule = None
+                for rule in suitable_rules:
+                    if rule.flora == tile.flora:
+                        source_rule = rule
+                        break
+
+                if source_rule is None:
+                    continue
+
+                # Compute suitability for this tile's climate
+                suitability = get_flora_suitability(tile, source_rule)
+
+                # Death probability: higher when suitability is low
+                if suitability <= 0.0:
+                    death_prob = base_prob * (1.0 + multiplier * 1.0)
+                else:
+                    death_prob = base_prob * (1.0 + multiplier * (1.0 - suitability))
+
+                # Probability check using FLORA_DEATH stream
+                if self.death_rng.random() < death_prob:
+                    # Die: lose flora, keep small residue of food
+                    tile.flora = None
+                    residue = min(tile.food * 0.1, tile.food_capacity * 0.1)
+                    tile.food = residue
+                    total_deaths += 1
+
+        return {"flora_deaths": total_deaths}
