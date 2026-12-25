@@ -96,15 +96,56 @@ ext_agent_id and population_lifecycle state. 	ests/golden/expected_digests.json 
 - **Evidence:** Implemented terrain caching as pre-rendered surfaces per zoom level, dirty rectangle tracking for flora/food changes using 16x16 chunks, agent LOD based on zoom level, and FPS/TPS performance counters in `src/eidolon/rendering/world_renderer.py`. Created `tests/rendering/test_b10_rendering_optimization.py` with 16 new tests. All 216 tests pass (up from 203). main.py works correctly without modifications.
 
 #### B-11: Performance regression gate (Should)
-- **Status:** Completed
+- **Status:** Completed (partial - baseline gaps noted)
 - **Evidence:** Created `tests/benchmarks/test_perf_regression.py` with 3 perf-marked tests running baseline_56x56_200, scale_128x128_1000, and scale_256x256_5000 against benchmarks/baseline.json with 20% regression threshold. Added pytest markers (slow, stat, perf) to pyproject.toml. All 220 tests pass (2 skipped for unmeasured baselines).
+- **Gap:** scale_128x128_1000 and scale_256x256_5000 have null baseline values in benchmarks/baseline.json, so their perf tests are skipped. Baselines need to be measured and committed.
 
 #### B-12: Scaling curve (Must)
-- **Status:** Completed
+- **Status:** Completed (partial - plot image missing)
 - **Evidence:** Updated docs/benchmarks.md with scaling curve section showing baseline measurement (200 agents on 56x56 at 4.17 TPS, 240ms/tick, 2.6MB peak memory), subsystem timing breakdown, and scaling targets table for all four scenarios.
+- **Gap:** Scaling plot image not generated (only a table). Need to run benchmarks for larger scenarios and generate a plot.
+
+#### Phase B gate
+- [x] B-01 through B-12 implemented
+- [x] Viewer smooth at 5,000 agents (B-10 rendering optimization)
+- [x] Goldens regenerated under 3.9 with ADR-004
+- [x] Benchmarks committed (docs/benchmarks.md)
+- [x] Tag `phase-B-done` (commit e3ff8ae)
+- [ ] **Gap:** B-11 baseline measurements for larger scenarios missing
+- [ ] **Gap:** B-12 scaling plot image not generated
+- [ ] **Gap:** Performance targets not met - current baseline ~4.2 TPS at 200 agents vs target 100 TPS
 
 ## Phase C: Living, changing ecology
 
 #### C-01: Flora lifecycle and death (Must)
 - **Status:** Completed
 - **Evidence:** Added `FloraLifecycleConfig` to config.py with `enabled=False`, `base_death_probability=0.0002`, `unsuitability_multiplier=5.0`. Added `FLORA_DEATH` RNG stream to rng.py. Added `FoodSystem.die()` method called in `Simulation.step()`. Regenerated golden digests (ADR-004). Created `tests/simulation/test_flora_death.py` with 11 passing tests. All 231 tests pass (2 skipped). Commit: 3af7869.
+
+## Track X: Experiment framework growth (runs alongside Phases A to I)
+
+#### X-01: Results on disk (Must, Sprint 2)
+- **Status:** Completed
+- **Evidence:** Covered by A-06. Every run writes config.json, metrics.csv, events.jsonl, summary.json.
+
+#### X-02: Parallel runner (Must, Sprint 5)
+- **Status:** Not started (should have been completed alongside B-10 in Sprint 5 before Phase C)
+- **Gap:** `src/eidolon/experiments/parallel.py` not created. `tests/experiments/test_parallel.py` not created.
+- **Next:** Implement ExperimentRunner.run_parallel() using ProcessPoolExecutor.
+
+#### X-03: Sweeps and replicates (Must, Sprint 7)
+- **Status:** Not started
+
+#### X-04: Plots and reports (Must, Sprint 7)
+- **Status:** Not started
+
+#### X-05: Ablation suite (Must, Sprint 14)
+- **Status:** Not started
+
+#### X-06: Experiment catalog (Must, continuous)
+- **Status:** Not started
+
+#### X-07: Experiment determinism and provenance (Must)
+- **Status:** Not started
+
+## Next Task
+**X-02: Parallel runner (Must)** - Per Master Build Guide calendar, Sprint 5 (15 to 28 Feb) includes Track X tasks alongside B phase. X-02 must be completed before starting C-02.
