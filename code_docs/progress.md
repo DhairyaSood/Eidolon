@@ -3,7 +3,7 @@
 This file tracks progress through the **Eidolon Master Build Guide**, recording completed tasks, changes made, tests run, and active statuses.
 
 ## Current Project Status
-- **Baseline:** Python 3.11.9, pytest 9.1.1, 231 passing tests.
+- **Baseline:** Python 3.11.9, pytest 9.1.1, 237 passing tests.
 - **Current Phase:** Phase C: Living, changing ecology (Sprints 6 and 7)
 - **Next Task:** C-02 Seasons (Must)
 
@@ -128,9 +128,8 @@ ext_agent_id and population_lifecycle state. 	ests/golden/expected_digests.json 
 - **Evidence:** Covered by A-06. Every run writes config.json, metrics.csv, events.jsonl, summary.json.
 
 #### X-02: Parallel runner (Must, Sprint 5)
-- **Status:** Not started (should have been completed alongside B-10 in Sprint 5 before Phase C)
-- **Gap:** `src/eidolon/experiments/parallel.py` not created. `tests/experiments/test_parallel.py` not created.
-- **Next:** Implement ExperimentRunner.run_parallel() using ProcessPoolExecutor.
+- **Status:** Completed
+- **Evidence:** Created `src/eidolon/experiments/parallel.py` with `ParallelExperimentRunner.run_parallel()` using `ProcessPoolExecutor`. Created `tests/experiments/test_parallel.py` with 6 passing tests. Parallel results equal serial results exactly; failure isolation works; submission order preserved. Commit: cc97032.
 
 #### X-03: Sweeps and replicates (Must, Sprint 7)
 - **Status:** Not started
@@ -148,4 +147,4 @@ ext_agent_id and population_lifecycle state. 	ests/golden/expected_digests.json 
 - **Status:** Not started
 
 ## Next Task
-**X-02: Parallel runner (Must)** - Per Master Build Guide calendar, Sprint 5 (15 to 28 Feb) includes Track X tasks alongside B phase. X-02 must be completed before starting C-02.
+**C-02: Seasons (Must)** - Per Master Build Guide calendar, Sprint 6 (1 to 14 Mar) covers C-01 (done) and C-02 (Seasons). C-01 is complete; next is C-02.
