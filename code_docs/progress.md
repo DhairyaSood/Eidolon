@@ -107,4 +107,4 @@ ext_agent_id and population_lifecycle state. 	ests/golden/expected_digests.json 
 
 #### C-01: Flora lifecycle and death (Must)
 - **Status:** Completed
-- **Evidence:** Added `FloraLifecycleConfig` to config.py with `enabled=False`, `base_death_probability=0.0002`, `unsuitability_multiplier=5.0`. Added `FLORA_DEATH` RNG stream to rng.py. Added `FoodSystem.die()` method called in `Simulation.step()`. Regenerated golden digests (ADR-004). Created `tests/simulation/test_flora_death.py` with 11 passing tests. All 231 tests pass (2 skipped).
+- **Evidence:** Added `FloraLifecycleConfig` to config.py with `enabled=False`, `base_death_probability=0.0002`, `unsuitability_multiplier=5.0`. Added `FLORA_DEATH` RNG stream to rng.py. Added `FoodSystem.die()` method called in `Simulation.step()`. Regenerated golden digests (ADR-004). Created `tests/simulation/test_flora_death.py` with 11 passing tests. All 231 tests pass (2 skipped). Commit: 3af7869.
