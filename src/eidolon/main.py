@@ -1,10 +1,14 @@
+"""Eidolon Field Observatory - Interactive world simulation viewer."""
+
+import argparse
+import random
 from collections import deque
 
 import pygame
 
 from eidolon.config import CONFIG, EidolonConfig
 from eidolon.core.clock import SimulationClock
-from eidolon.core.rng import RngStreamName, RngStreams
+from eidolon.core.rng import RngStreams, RngStreamName
 from eidolon.core.simulation import Simulation
 from eidolon.experiments.checkpoint import Checkpoint
 from eidolon.experiments.scenario import config_fingerprint
@@ -23,6 +27,7 @@ TIMELINE_CHECKPOINT_COUNT = 6
 def _capture_timeline_checkpoint(
     simulation: Simulation,
 ) -> Checkpoint:
+    """Capture the current simulation state as a timeline checkpoint."""
     return Checkpoint.capture(
         simulation,
         scenario_id="interactive",
@@ -35,11 +40,13 @@ def _restore_timeline(
     target_tick: int,
     config: EidolonConfig,
 ) -> Simulation:
+    """Restore the closest available checkpoint and replay to target_tick."""
     eligible = [
         checkpoint
         for checkpoint in checkpoints
         if checkpoint.tick <= target_tick
     ]
+
     if not eligible:
         raise ValueError(
             f"No timeline checkpoint is available before tick {target_tick}."
@@ -58,6 +65,7 @@ def _branch_timeline_history(
     checkpoints: deque[Checkpoint],
     simulation: Simulation,
 ) -> None:
+    """Discard future checkpoints and create a new history branch."""
     while (
         checkpoints
         and checkpoints[-1].tick >= simulation.clock.tick
@@ -69,17 +77,6 @@ def _branch_timeline_history(
 
 
 def main() -> None:
-    import argparse
-
-    parser = argparse.ArgumentParser(description="Eidolon Field Observatory")
-    parser.add_argument(
-        "--inprocess",
-        action="store_true",
-        default=False,
-        help="Run simulation in-process (default: separated mode with viewer process)",
-    )
-    args = parser.parse_args()
-
     CONFIG.validate()
 
     # Use named RNG streams for generation phase
@@ -97,36 +94,55 @@ def main() -> None:
 
     agents = AgentGenerator(rng=agent_rng, config=CONFIG).populate(world=world)
 
-    if args.inprocess:
-        # Original in-process mode
-        simulation = Simulation(
-            world=world,
-            agents=agents,
-            clock=SimulationClock(),
-            seed=CONFIG.run.seed,
-            config=CONFIG,
-            rng_streams=rng_streams,
-        )
-        timeline_checkpoints: deque[Checkpoint] = deque(
-            [_capture_timeline_checkpoint(simulation)],
-            maxlen=TIMELINE_CHECKPOINT_COUNT,
-        )
-        latest_tick = simulation.clock.tick
-        next_checkpoint_tick = TIMELINE_CHECKPOINT_INTERVAL
+    simulation = Simulation(
+        world=world,
+        agents=agents,
+        clock=SimulationClock(),
+        seed=CONFIG.run.seed,
+        config=CONFIG,
+        rng_streams=rng_streams,
+    )
+    timeline_checkpoints: deque[Checkpoint] = deque(
+        [_capture_timeline_checkpoint(simulation)],
+        maxlen=TIMELINE_CHECKPOINT_COUNT,
+    )
+    latest_tick = simulation.clock.tick
+    next_checkpoint_tick = TIMELINE_CHECKPOINT_INTERVAL
 
-        renderer = PygameRenderer(world=world, seed=CONFIG.run.seed)
-        pygame_clock = pygame.time.Clock()
-        simulation_accumulator = 0.0
-        running = True
+    renderer = PygameRenderer(world=world, seed=CONFIG.run.seed)
+    pygame_clock = pygame.time.Clock()
+    simulation_accumulator = 0.0
+    running = True
 
-        while running:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    running = False
-                else:
-                    renderer.handle_event(event)
+    while running:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            else:
+                renderer.handle_event(event)
 
-            if renderer.consume_timeline_history_change():
+        if renderer.consume_timeline_history_change():
+            _branch_timeline_history(
+                timeline_checkpoints,
+                simulation,
+            )
+            latest_tick = simulation.clock.tick
+            next_checkpoint_tick = (
+                simulation.clock.tick
+                + TIMELINE_CHECKPOINT_INTERVAL
+            )
+
+        target_tick = renderer.consume_pending_timeline_seek()
+        if target_tick is not None:
+            simulation = _restore_timeline(
+                timeline_checkpoints,
+                target_tick,
+                simulation.config,
+            )
+            simulation_accumulator = 0.0
+
+        if renderer.should_step():
+            if simulation.clock.tick < latest_tick:
                 _branch_timeline_history(
                     timeline_checkpoints,
                     simulation,
@@ -137,58 +153,14 @@ def main() -> None:
                     + TIMELINE_CHECKPOINT_INTERVAL
                 )
 
-            target_tick = renderer.consume_pending_timeline_seek()
-            if target_tick is not None:
-                simulation = _restore_timeline(
-                    timeline_checkpoints,
-                    target_tick,
-                    simulation.config,
-                )
-                simulation_accumulator = 0.0
-
-            if renderer.should_step():
-                if simulation.clock.tick < latest_tick:
-                    _branch_timeline_history(
-                        timeline_checkpoints,
-                        simulation,
-                    )
-                    latest_tick = simulation.clock.tick
-                    next_checkpoint_tick = (
-                        simulation.clock.tick
-                        + TIMELINE_CHECKPOINT_INTERVAL
-                    )
-
-                ticks_per_second = (
-                    CONFIG.run.base_simulation_ticks_per_second
-                    * renderer.steps_per_frame()
-                )
-                simulation_accumulator += ticks_per_second / CONFIG.run.render_fps
-                while simulation_accumulator >= 1.0:
-                    simulation.step()
-                    simulation_accumulator -= 1.0
-                    latest_tick = simulation.clock.tick
-                    if simulation.clock.tick >= next_checkpoint_tick:
-                        timeline_checkpoints.append(
-                            _capture_timeline_checkpoint(simulation)
-                        )
-                        next_checkpoint_tick = (
-                            simulation.clock.tick
-                            + TIMELINE_CHECKPOINT_INTERVAL
-                        )
-
-            for _ in range(renderer.consume_pending_steps()):
-                if simulation.clock.tick < latest_tick:
-                    _branch_timeline_history(
-                        timeline_checkpoints,
-                        simulation,
-                    )
-                    latest_tick = simulation.clock.tick
-                    next_checkpoint_tick = (
-                        simulation.clock.tick
-                        + TIMELINE_CHECKPOINT_INTERVAL
-                    )
-
+            ticks_per_second = (
+                CONFIG.run.base_simulation_ticks_per_second
+                * renderer.steps_per_frame()
+            )
+            simulation_accumulator += ticks_per_second / CONFIG.run.render_fps
+            while simulation_accumulator >= 1.0:
                 simulation.step()
+                simulation_accumulator -= 1.0
                 latest_tick = simulation.clock.tick
                 if simulation.clock.tick >= next_checkpoint_tick:
                     timeline_checkpoints.append(
@@ -199,37 +171,41 @@ def main() -> None:
                         + TIMELINE_CHECKPOINT_INTERVAL
                     )
 
-        renderer.shutdown()
-    else:
-        # Separated mode: simulation runs in a subprocess with viewer
-        from eidolon.interface.sim_process import SimProcess
+        for _ in range(renderer.consume_pending_steps()):
+            if simulation.clock.tick < latest_tick:
+                _branch_timeline_history(
+                    timeline_checkpoints,
+                    simulation,
+                )
+                latest_tick = simulation.clock.tick
+                next_checkpoint_tick = (
+                    simulation.clock.tick
+                    + TIMELINE_CHECKPOINT_INTERVAL
+                )
 
-        proc = SimProcess(
-            world=world,
-            agents=list(agents),
-            seed=CONFIG.run.seed,
-            config=CONFIG,
+            simulation.step()
+            latest_tick = simulation.clock.tick
+            if simulation.clock.tick >= next_checkpoint_tick:
+                timeline_checkpoints.append(
+                    _capture_timeline_checkpoint(simulation)
+                )
+                next_checkpoint_tick = (
+                    simulation.clock.tick
+                    + TIMELINE_CHECKPOINT_INTERVAL
+                )
+
+        timeline_start_tick = max(
+            timeline_checkpoints[0].tick,
+            latest_tick - TIMELINE_WINDOW_TICKS,
         )
-        proc.start()
+        renderer.render(
+            simulation,
+            timeline_start_tick=timeline_start_tick,
+            timeline_end_tick=latest_tick,
+        )
+        pygame_clock.tick(CONFIG.run.render_fps)
 
-        # Main loop reads snapshots from the worker process
-        running = True
-        while running:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    running = False
-                else:
-                    renderer.handle_event(event)
-
-            # Read current snapshot snapshot from worker
-            snapshot = proc.read_snapshot()
-            if snapshot is not None:
-                # Render using snapshot data
-                renderer.render_snapshot(snapshot)
-
-            pygame_clock.tick(CONFIG.run.render_fps)
-
-        proc.stop()
+    renderer.shutdown()
 
 
 if __name__ == "__main__":

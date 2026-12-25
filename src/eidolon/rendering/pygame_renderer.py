@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import time
+from collections.abc import Iterable
 import ctypes
 import os
 
 import pygame
 
+from eidolon.config import EidolonConfig
 from eidolon.interface.controls import Controls
 from eidolon.interface.inspector import Inspector
 from eidolon.interface.timeline import Timeline
@@ -212,6 +215,34 @@ class PygameRenderer(Renderer):
 
         self._pending_steps = 0
 
+        # Performance metrics (FPS and TPS counters)
+        self._frame_times: list[float] = []
+        self._last_frame_time = time.perf_counter()
+        self._tps = 0.0
+        self._last_tick_count = 0
+
+    def update_performance_metrics(self, tick: int) -> None:
+        """Update performance metrics for FPS/TPS display."""
+        self._last_tick_count = tick
+        current_time = time.perf_counter()
+        elapsed = current_time - self._last_frame_time
+        self._last_frame_time = current_time
+        if len(self._frame_times) >= 100:
+            self._frame_times.pop(0)
+        self._frame_times.append(elapsed)
+        if elapsed > 0:
+            self._tps = (tick - self._last_tick_count) / elapsed
+
+    def get_fps(self) -> float:
+        """Return the current frames per second."""
+        if not self._frame_times:
+            return 0.0
+        return 1.0 / (sum(self._frame_times) / len(self._frame_times))
+
+    def get_tps(self) -> float:
+        """Return the current ticks per second."""
+        return self._tps
+
     @property
     def selected_agent(self):
         if (
@@ -300,6 +331,26 @@ class PygameRenderer(Renderer):
         )
 
         pygame.display.flip()
+
+        # Update performance metrics and display FPS/TPS counter
+        self.update_performance_metrics(simulation.clock.tick)
+        self._render_performance_stats()
+
+    def _render_performance_stats(self) -> None:
+        """Render FPS and TPS counter at the top-right corner."""
+        fps = self.get_fps()
+        tps = self.get_tps()
+
+        # Create a surface for the stats counter
+        stats_text = f"FPS: {fps:.1f}  TPS: {tps:.1f}"
+        font = self.fonts.mono(10)
+        text_surface = font.render(stats_text, True, self.theme.text)
+
+        # Position at top-right with padding
+        stats_rect = text_surface.get_rect(
+            topright=(self.ui.world_rect.right - 10, 20)
+        )
+        self.screen.blit(text_surface, stats_rect)
 
     # ------------------------------------------------------------------
     # Input

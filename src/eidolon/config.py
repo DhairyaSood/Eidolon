@@ -363,6 +363,20 @@ class MortalityConfig:
 
 
 @dataclass
+class FloraLifecycleConfig:
+    """Configuration for flora lifecycle: death and spreading."""
+
+    base_death_probability: float = 0.0002
+    unsuitability_multiplier: float = 5.0
+
+    def validate(self) -> None:
+        if not _is_finite_number(self.base_death_probability) or not 0.0 <= self.base_death_probability <= 1.0:
+            raise ValueError("flora_lifecycle.base_death_probability must be in [0, 1].")
+        if not _is_finite_number(self.unsuitability_multiplier) or self.unsuitability_multiplier < 0:
+            raise ValueError("flora_lifecycle.unsuitability_multiplier must be non-negative.")
+
+
+@dataclass
 class ReproductionConfig:
     """Global rules for sexual reproduction and newborn state."""
 
@@ -400,6 +414,9 @@ class EidolonConfig:
     )
     population: PopulationConfig = field(
         default_factory=PopulationConfig
+    )
+    flora_lifecycle: FloraLifecycleConfig = field(
+        default_factory=FloraLifecycleConfig
     )
     phenotype: PhenotypeConfig = field(
         default_factory=PhenotypeConfig
@@ -542,6 +559,7 @@ class EidolonConfig:
             )
 
         self.mortality.validate()
+        self.flora_lifecycle.validate()
 
         if self.needs.maximum_energy <= 0:
             raise ValueError(

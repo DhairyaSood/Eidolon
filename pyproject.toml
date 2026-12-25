@@ -36,3 +36,10 @@ lines-after-imports = 2
 
 [tool.ruff.per-file-ignores]
 "tests/*" = ["S101", "PLR2004"]
+
+[tool.pytest.ini_options]
+markers = [
+    "slow: marks tests as slow (skipped by default)",
+    "stat: marks tests as statistical (skipped by default)",
+    "perf: marks tests as performance regression gate (skipped by default)",
+]

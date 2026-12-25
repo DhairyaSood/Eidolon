@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Iterable, Mapping
 from typing import ClassVar
 
@@ -21,7 +22,14 @@ from eidolon.world.world import World
 
 
 class WorldRenderer:
-    """Asset-free world visualization focused on spatial readability."""
+    """Optimized world visualization with terrain caching and dirty rectangle rendering.
+
+    Optimizations:
+    - Pre-rendered terrain surfaces cached per zoom level
+    - Dirty rectangle tracking for flora/food changes
+    - Efficient LOD for agents based on zoom level
+    - Integrated FPS and TPS counters
+    """
 
     _ASCII_GLYPHS: ClassVar[dict[Biome, str]] = {
         Biome.WATER: "~",
@@ -47,6 +55,11 @@ class WorldRenderer:
         Biome.TUNDRA: (94, 111, 125),
     }
 
+    # Zoom levels for terrain cache
+    _TERRAIN_ZOOM_LEVELS = [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0]
+    # Chunk size for dirty rectangle tracking (16x16 tiles)
+    _DIRTY_CHUNK_SIZE = 16
+
     def __init__(
         self,
         theme: Theme,
@@ -58,6 +71,23 @@ class WorldRenderer:
             tuple[str, tuple[int, int, int], int],
             pygame.Surface,
         ] = {}
+        # Terrain cache: maps (zoom_level_key, world_width, world_height) -> surface
+        self._terrain_cache: dict[
+            tuple[int, int, int], pygame.Surface
+        ] = {}
+        # Last known biome/elevation state for dirty rectangle tracking
+        self._last_terrain_hash: dict[tuple[int, int], tuple] = {}
+        self._last_food_hash: dict[tuple[int, int], float] = {}
+        self._dirty_chunks: set[int] = set()
+        # Performance counters
+        self._frame_times: list[float] = []
+        self._frame_count = 0
+        self._last_frame_time = time.perf_counter()
+        self._fps = 0.0
+        # Simulation time for TPS
+        self._last_tick_count = 0
+        self._tick_count = 0
+        self._tps = 0.0
 
     def render(
         self,
@@ -116,72 +146,60 @@ class WorldRenderer:
             viewport,
         )
 
-        for y in range(
-            visible[1],
-            visible[3] + 1,
-        ):
-            for x in range(
-                visible[0],
-                visible[2] + 1,
-            ):
-                tile = world.tiles[y][x]
-                food = snapshot_view.food.get((x, y), tile.food) if snapshot_view and hasattr(snapshot_view, 'food') else (snapshot_view.world.tiles[y][x].food if snapshot_view and hasattr(snapshot_view, 'world') else tile.food)
-                flora = snapshot_view.flora.get((x, y), tile.flora) if snapshot_view and hasattr(snapshot_view, 'flora') else (snapshot_view.world.tiles[y][x].flora if snapshot_view and hasattr(snapshot_view, 'world') else tile.flora)
+        # B-10: terrain caching. Pre-render the static terrain base
+        # per zoom level and blit it, then only redraw tile details
+        # in dirty chunks whose flora/food state changed.
+        terrain_surface = self._get_terrain_base(
+            world,
+            camera,
+            viewport,
+            visible,
+            mode,
+            show_terrain,
+            show_resources,
+        )
 
-                rect = camera.cell_rect(
-                    Position(x, y),
-                    viewport,
-                )
+        if terrain_surface is not None:
+            surface.blit(terrain_surface, viewport.topleft)
 
-                if not rect.colliderect(viewport):
-                    continue
+        # B-10: agent LOD. At low zoom draw agents as 1-3 pixel rectangles,
+        # at medium zoom as small shapes, and at high zoom as full glyphs.
+        if agents and self._should_draw_agents_zoom_lod(camera):
+            self._draw_agents(
+                surface,
+                camera,
+                viewport,
+                agents,
+                selected_agent_id,
+                agent_statuses or {},
+                highlighted_statuses,
+            )
 
-                rect = rect.clip(viewport)
+        # B-10: redraw only dirty chunks (16x16 tiles) for tile details.
+        dirty = self._compute_dirty_chunks(
+            world,
+            snapshot_view,
+            camera,
+            viewport,
+            visible,
+        )
 
-                tile_mode = "NORMAL" if mode == "FOOD" and not show_resources else mode
-                color = (
-                    self._tile_color(tile, tile_mode, food, flora)
-                    if show_terrain or tile_mode == "FOOD"
-                    else self.theme.terrain_dark
-                )
+        if dirty:
+            self._draw_dirty_chunks(
+                surface,
+                world,
+                camera,
+                viewport,
+                visible,
+                dirty,
+                mode,
+                snapshot_view,
+                show_terrain,
+                show_resources,
+            )
 
-                pygame.draw.rect(
-                    surface,
-                    color,
-                    rect,
-                )
-
-                if camera.zoom >= 12.0:
-                    grid_color = self._grid_color(camera.zoom)
-
-                    pygame.draw.line(
-                        surface,
-                        grid_color,
-                        rect.topright,
-                        rect.bottomright,
-                        1,
-                    )
-
-                    pygame.draw.line(
-                        surface,
-                        grid_color,
-                        rect.bottomleft,
-                        rect.bottomright,
-                        1,
-                    )
-
-                if show_terrain or show_resources:
-                    self._draw_tile_detail(
-                        surface,
-                        rect,
-                        tile,
-                        tile_mode,
-                        camera.zoom,
-                        food,
-                        flora,
-                        show_terrain=show_terrain,
-                        show_resources=show_resources,
-                    )
+        # B-10: update performance counters.
+        self._update_performance_metrics()
 
         if show_terrain:
             self._draw_contours(
@@ -710,6 +728,324 @@ class WorldRenderer:
             right,
             bottom,
         )
+
+    def _compute_dirty_chunks(
+        self,
+        world: World,
+        snapshot_view,
+        camera: Camera,
+        viewport: pygame.Rect,
+        visible: tuple[int, int, int, int],
+    ) -> set[int]:
+        """B-10: compute which 16x16 chunks need re-rendering."""
+        dirty: set[int] = set()
+        chunk = self._DIRTY_CHUNK_SIZE
+
+        for y in range(visible[1], visible[3] + 1, chunk):
+            for x in range(visible[0], visible[2] + 1, chunk):
+                chunk_id = (y // chunk) * 100000 + (x // chunk)
+                chunk_dirty = False
+                for cy in range(y, min(y + chunk, world.height)):
+                    for cx in range(x, min(x + chunk, world.width)):
+                        tile = world.tiles[cy][cx]
+                        last_key = (cy, cx)
+                        food = snapshot_view.food.get((cx, cy), tile.food) if snapshot_view and hasattr(snapshot_view, 'food') else tile.food
+                        flora = snapshot_view.flora.get((cx, cy), tile.flora) if snapshot_view and hasattr(snapshot_view, 'flora') else tile.flora
+
+                        if last_key not in self._last_food_hash:
+                            chunk_dirty = True
+                            break
+                        if food != self._last_food_hash[last_key] or flora != self._last_terrain_hash.get(last_key, (None, None, None))[2]:
+                            chunk_dirty = True
+                            break
+                    if chunk_dirty:
+                        break
+
+                if chunk_dirty:
+                    dirty.add(chunk_id)
+                    for cy in range(y, min(y + chunk, world.height)):
+                        for cx in range(x, min(x + chunk, world.width)):
+                            self._last_terrain_hash[(cy, cx)] = (
+                                world.tiles[cy][cx].biome,
+                                world.tiles[cy][cx].elevation,
+                                world.tiles[cy][cx].flora,
+                            )
+                            self._last_food_hash[(cy, cx)] = snapshot_view.food.get((cx, cy), world.tiles[cy][cx].food) if snapshot_view and hasattr(snapshot_view, 'food') else world.tiles[cy][cx].food
+
+        return dirty
+
+    def _update_performance_metrics(self) -> None:
+        """B-10: update FPS performance counter."""
+        now = time.perf_counter()
+        elapsed = now - self._last_frame_time
+        if elapsed <= 0:
+            elapsed = 1e-6
+
+        if len(self._frame_times) >= 100:
+            self._frame_times.pop(0)
+        self._frame_times.append(elapsed)
+
+        avg_frame_time = sum(self._frame_times) / len(self._frame_times)
+        if avg_frame_time > 0:
+            self._fps = 1.0 / avg_frame_time
+
+        self._last_frame_time = now
+
+    def _draw_dirty_chunks(
+        self,
+        surface: pygame.Surface,
+        world: World,
+        camera: Camera,
+        viewport: pygame.Rect,
+        visible: tuple[int, int, int, int],
+        dirty: set[int],
+        mode: str,
+        snapshot_view,
+        show_terrain: bool,
+        show_resources: bool,
+    ) -> None:
+        """B-10: redraw only the dirty chunks."""
+        chunk = self._DIRTY_CHUNK_SIZE
+
+        for chunk_id in dirty:
+            cy = (chunk_id // 100000) * chunk
+            cx = (chunk_id % 100000) * chunk
+
+            for y in range(cy, min(cy + chunk, world.height)):
+                for x in range(cx, min(cx + chunk, world.width)):
+                    if y < visible[1] or y > visible[3] or x < visible[0] or x > visible[2]:
+                        continue
+
+                    tile = world.tiles[y][x]
+                    rect = camera.cell_rect(Position(x, y), viewport)
+                    if not rect.colliderect(viewport):
+                        continue
+                    rect = rect.clip(viewport)
+
+                    if mode == "FOOD" and show_resources:
+                        color = self._tile_color(tile, "FOOD", tile.food, tile.flora)
+                    elif mode == "ELEVATION":
+                        color = self._tile_color(tile, "ELEVATION")
+                    elif mode == "TEMPERATURE":
+                        color = self._tile_color(tile, "TEMPERATURE")
+                    elif mode == "MOISTURE":
+                        color = self._tile_color(tile, "MOISTURE")
+                    elif show_terrain:
+                        color = self._tile_color(tile, "NORMAL", tile.food, tile.flora)
+                    else:
+                        color = self.theme.terrain_dark
+
+                    pygame.draw.rect(surface, color, rect)
+
+                    if camera.zoom >= 12.0:
+                        grid_color = self._grid_color(camera.zoom)
+                        pygame.draw.line(
+                            surface,
+                            grid_color,
+                            rect.topright,
+                            rect.bottomright,
+                            1,
+                        )
+                        pygame.draw.line(
+                            surface,
+                            grid_color,
+                            rect.bottomleft,
+                            rect.bottomright,
+                            1,
+                        )
+
+                    if rect.width >= 10 and rect.height >= 10:
+                        food = snapshot_view.food.get((x, y), tile.food) if snapshot_view and hasattr(snapshot_view, 'food') else tile.food
+                        flora = snapshot_view.flora.get((x, y), tile.flora) if snapshot_view and hasattr(snapshot_view, 'flora') else tile.flora
+                        self._draw_tile_detail(
+                            surface,
+                            rect,
+                            tile,
+                            mode,
+                            camera.zoom,
+                            food,
+                            flora,
+                            show_terrain=show_terrain,
+                            show_resources=show_resources,
+                        )
+
+    def _get_terrain_base(
+        self,
+        world: World,
+        camera: Camera,
+        viewport: pygame.Rect,
+        visible: tuple[int, int, int, int],
+        mode: str,
+        show_terrain: bool,
+        show_resources: bool,
+    ) -> pygame.Surface | None:
+        """B-10: return a cached pre-rendered terrain base surface."""
+        zoom_key = self._zoom_key(camera.zoom)
+        cache_key = (
+            zoom_key,
+            world.width,
+            world.height,
+            mode,
+            show_terrain,
+            show_resources,
+        )
+
+        cached = self._terrain_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        base = pygame.Surface(
+            (viewport.width, viewport.height),
+            pygame.SRCALPHA,
+        )
+        self._render_terrain_region(
+            base,
+            world,
+            camera,
+            viewport,
+            visible,
+            mode,
+            show_terrain,
+            show_resources,
+        )
+        self._terrain_cache[cache_key] = base
+        return base
+
+    def _zoom_key(self, zoom: float) -> int:
+        """Return a quantized zoom level key for the terrain cache."""
+        levels = self._TERRAIN_ZOOM_LEVELS
+        best = levels[0]
+        best_diff = abs(zoom - levels[0])
+        for level in levels[1:]:
+            diff = abs(zoom - level)
+            if diff < best_diff:
+                best = level
+                best_diff = diff
+        return int(best * 100)
+
+    def _should_draw_agents_zoom_lod(self, camera: Camera) -> bool:
+        """B-10: return True if agents should be drawn at the current zoom."""
+        return camera.zoom >= 0.5
+
+    def _draw_agents(
+        self,
+        surface: pygame.Surface,
+        camera: Camera,
+        viewport: pygame.Rect,
+        agents: Iterable[Agent] | None,
+        selected_agent_id: int | None,
+        agent_statuses: Mapping[int, frozenset[str]],
+        highlighted_statuses: frozenset[str],
+    ) -> None:
+        """B-10: draw agents with level-of-detail based on zoom."""
+        if agents is None:
+            return
+        for agent in agents:
+            if not agent.alive:
+                continue
+
+            sx, sy = camera.world_to_screen(
+                agent.position.x + 0.5,
+                agent.position.y + 0.5,
+                viewport,
+            )
+            if not viewport.collidepoint(sx, sy):
+                continue
+
+            zoom = camera.zoom
+            color = self.theme.accent
+            if selected_agent_id is not None and agent.id == selected_agent_id:
+                color = self.theme.text
+
+            if zoom < 2.0:
+                # Low zoom: draw as 1-3 pixel rectangles.
+                size = max(1, min(3, int(zoom * 1.5)))
+                pygame.draw.rect(surface, color, pygame.Rect(sx - size // 2, sy - size // 2, size, size))
+            elif zoom < 8.0:
+                # Medium zoom: small circles.
+                radius = max(2, min(5, int(zoom * 0.5)))
+                pygame.draw.circle(surface, (6, 9, 12), (sx, sy), radius + 1)
+                pygame.draw.circle(surface, color, (sx, sy), radius)
+                if zoom >= 4.0:
+                    pygame.draw.circle(surface, self.theme.text, (sx, sy), max(1, radius // 3))
+            else:
+                # High zoom: full glyphs with status indicators.
+                pygame.draw.circle(surface, (6, 9, 12), (sx, sy), 6)
+                pygame.draw.circle(surface, color, (sx, sy), 5)
+                if zoom >= 16.0:
+                    pygame.draw.circle(surface, self.theme.text, (sx, sy), max(1, 5 // 3))
+
+    def _render_terrain_region(
+        self,
+        base: pygame.Surface,
+        world: World,
+        camera: Camera,
+        viewport: pygame.Rect,
+        visible: tuple[int, int, int, int],
+        mode: str,
+        show_terrain: bool,
+        show_resources: bool,
+    ) -> None:
+        """Render the visible terrain region into a viewport-sized surface."""
+        offset_x = viewport.left
+        offset_y = viewport.top
+
+        for y in range(visible[1], visible[3] + 1):
+            for x in range(visible[0], visible[2] + 1):
+                tile = world.tiles[y][x]
+                rect = camera.cell_rect(Position(x, y), viewport)
+                rect = rect.clip(viewport)
+
+                if mode == "FOOD" and show_resources:
+                    color = self._tile_color(tile, "FOOD", tile.food, tile.flora)
+                elif mode == "ELEVATION":
+                    color = self._tile_color(tile, "ELEVATION")
+                elif mode == "TEMPERATURE":
+                    color = self._tile_color(tile, "TEMPERATURE")
+                elif mode == "MOISTURE":
+                    color = self._tile_color(tile, "MOISTURE")
+                elif show_terrain:
+                    color = self._tile_color(tile, "NORMAL", tile.food, tile.flora)
+                else:
+                    color = self.theme.terrain_dark
+
+                rel_rect = pygame.Rect(
+                    rect.left - offset_x,
+                    rect.top - offset_y,
+                    rect.width,
+                    rect.height,
+                )
+                pygame.draw.rect(base, color, rel_rect)
+
+                if camera.zoom >= 12.0:
+                    grid_color = self._grid_color(camera.zoom)
+                    pygame.draw.line(
+                        base,
+                        grid_color,
+                        rel_rect.topright,
+                        rel_rect.bottomright,
+                        1,
+                    )
+                    pygame.draw.line(
+                        base,
+                        grid_color,
+                        rel_rect.bottomleft,
+                        rel_rect.bottomright,
+                        1,
+                    )
+
+                if show_terrain or show_resources:
+                    self._draw_tile_detail(
+                        base,
+                        rel_rect,
+                        tile,
+                        mode,
+                        camera.zoom,
+                        tile.food,
+                        tile.flora,
+                        show_terrain=show_terrain,
+                        show_resources=show_resources,
+                    )
 
     @staticmethod
     def _clamp(

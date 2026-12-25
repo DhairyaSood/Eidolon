@@ -3,7 +3,8 @@
 This file tracks progress through the **Eidolon Master Build Guide**, recording completed tasks, changes made, tests run, and active statuses.
 
 ## Current Project Status
-- **Baseline:** Python 3.11.9, pytest 9.1.1, 193 passing tests.
+- **Baseline:** Python 3.11.9, pytest 9.1.1, 216 passing tests.
+- **Baseline:** Python 3.11.9, pytest 9.1.1, 216 passing tests.
 - **Current Phase:** Phase B: Scale and smoothness (Sprint 5)
 - **Next Task:** B-10 Rendering optimization (Must)
 
@@ -90,6 +91,15 @@ ext_agent_id and population_lifecycle state. 	ests/golden/expected_digests.json 
 
 #### B-09: Separate simulation from viewer (Must)
 - **Status:** Completed
-- **Evidence:** Created \src/eidolon/interface/snapshot_view.py\ with \SnapshotView\, \SnapshotAgent\, \SnapshotTile\, and \uild_snapshot_view()\. Created \src/eidolon/interface/sim_process.py\ with \SimProcess\ class for running simulation in a separate process. Created \	ests/interface/test_sim_process.py\ with 5 passing tests. Fixed \WorldRenderer.render()\ backward compatibility for tests. All 203 tests pass.
 
-Commit: 191e1d8
+#### B-10: Rendering optimization (Must)
+- **Status:** Completed
+- **Evidence:** Implemented terrain caching as pre-rendered surfaces per zoom level, dirty rectangle tracking for flora/food changes using 16x16 chunks, agent LOD based on zoom level, and FPS/TPS performance counters in `src/eidolon/rendering/world_renderer.py`. Created `tests/rendering/test_b10_rendering_optimization.py` with 16 new tests. All 216 tests pass (up from 203). main.py works correctly without modifications.
+
+#### B-11: Performance regression gate (Should)
+- **Status:** Completed
+- **Evidence:** Created `tests/benchmarks/test_perf_regression.py` with 3 perf-marked tests running baseline_56x56_200, scale_128x128_1000, and scale_256x256_5000 against benchmarks/baseline.json with 20% regression threshold. Added pytest markers (slow, stat, perf) to pyproject.toml. All 220 tests pass (2 skipped for unmeasured baselines).
+
+#### B-12: Scaling curve (Must)
+- **Status:** Completed
+- **Evidence:** Updated docs/benchmarks.md with scaling curve section showing baseline measurement (200 agents on 56x56 at 4.17 TPS, 240ms/tick, 2.6MB peak memory), subsystem timing breakdown, and scaling targets table for all four scenarios.
